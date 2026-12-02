@@ -1,0 +1,132 @@
+<?php
+
+namespace App\Http\Controllers\Api\V1;
+
+use App\Http\Controllers\Controller;
+use App\Http\Requests\V1\GuardarClienteRequest;
+use App\Http\Resources\V1\ClienteResource;
+use App\Models\Cliente;
+use App\Models\PrecioCliente;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
+use Symfony\Component\HttpFoundation\Response;
+
+class ClienteController extends Controller
+{
+    /**
+     * Listado con los filtros que pide el día a día: buscar por nombre o
+     * teléfono, ver los de una ruta, los que deben, o los que tienen
+     * garrafones sin devolver.
+     */
+    public function index(Request $request): AnonymousResourceCollection
+    {
+        $validado = $request->validate([
+            'buscar' => ['nullable', 'string', 'max:100'],
+            'ruta_id' => ['nullable', 'integer'],
+            'tipo' => ['nullable', Rule::in(['casa', 'tienda', 'empresa', 'institucion'])],
+            'con_saldo' => ['nullable', 'boolean'],
+            'con_garrafones' => ['nullable', 'boolean'],
+            'incluir_inactivos' => ['nullable', 'boolean'],
+            'por_pagina' => ['nullable', 'integer', 'min:1', 'max:200'],
+        ]);
+
+        $clientes = Cliente::query()
+            ->with('ruta')
+            ->when(
+                filled($validado['buscar'] ?? null),
+                fn ($query) => $query->where(function ($q) use ($validado) {
+                    $termino = '%'.$validado['buscar'].'%';
+                    $q->whereRaw('unaccent(nombre) ilike unaccent(?)', [$termino])
+                        ->orWhere('codigo', 'ilike', $termino)
+                        ->orWhere('telefono', 'like', $termino)
+                        ->orWhereRaw('unaccent(direccion) ilike unaccent(?)', [$termino]);
+                }),
+            )
+            ->when($validado['ruta_id'] ?? null, fn ($q, $rutaId) => $q->where('ruta_id', $rutaId))
+            ->when($validado['tipo'] ?? null, fn ($q, $tipo) => $q->where('tipo', $tipo))
+            ->when($validado['con_saldo'] ?? false, fn ($q) => $q->where('saldo_credito', '>', 0))
+            ->when($validado['con_garrafones'] ?? false, fn ($q) => $q->where('garrafones_prestados', '>', 0))
+            ->when(! ($validado['incluir_inactivos'] ?? false), fn ($q) => $q->activos())
+            ->orderBy('orden_en_ruta')
+            ->orderBy('nombre')
+            ->paginate($validado['por_pagina'] ?? 50)
+            ->withQueryString();
+
+        return ClienteResource::collection($clientes);
+    }
+
+    public function store(GuardarClienteRequest $request): JsonResponse
+    {
+        $cliente = Cliente::create($request->validated());
+
+        return (new ClienteResource($cliente->load('ruta')))
+            ->response()
+            ->setStatusCode(Response::HTTP_CREATED);
+    }
+
+    public function show(Cliente $cliente): ClienteResource
+    {
+        return new ClienteResource(
+            $cliente->load(['ruta', 'precios.producto', 'cargosVencidos']),
+        );
+    }
+
+    public function update(GuardarClienteRequest $request, Cliente $cliente): ClienteResource
+    {
+        $cliente->update($request->validated());
+
+        return new ClienteResource($cliente->load('ruta'));
+    }
+
+    /**
+     * No se borra un cliente con cuenta abierta: su historial sostiene el
+     * saldo y los garrafones prestados. Se desactiva.
+     */
+    public function destroy(Cliente $cliente): JsonResponse
+    {
+        if ((float) $cliente->saldo_credito > 0 || $cliente->garrafones_prestados > 0) {
+            return response()->json([
+                'message' => 'No se puede eliminar un cliente con saldo pendiente o garrafones sin devolver. Desactívelo en su lugar.',
+            ], Response::HTTP_CONFLICT);
+        }
+
+        $cliente->delete();
+
+        return response()->json(null, Response::HTTP_NO_CONTENT);
+    }
+
+    /**
+     * Reemplaza los precios pactados del cliente. Un precio igual al de
+     * lista no se guarda: se borra para que el cliente siga el precio base.
+     */
+    public function actualizarPrecios(Request $request, Cliente $cliente): ClienteResource
+    {
+        $empresaId = $request->user()->empresa_id;
+
+        $validado = $request->validate([
+            'precios' => ['present', 'array'],
+            'precios.*.producto_id' => [
+                'required',
+                Rule::exists('productos', 'id')->where('empresa_id', $empresaId),
+            ],
+            'precios.*.precio' => ['required', 'numeric', 'min:0'],
+        ]);
+
+        DB::transaction(function () use ($cliente, $validado) {
+            $cliente->precios()->delete();
+
+            foreach ($validado['precios'] as $fila) {
+                PrecioCliente::create([
+                    'cliente_id' => $cliente->id,
+                    'producto_id' => $fila['producto_id'],
+                    'precio' => $fila['precio'],
+                ]);
+            }
+        });
+
+        return new ClienteResource($cliente->load('precios.producto', 'ruta'));
+    }
+}

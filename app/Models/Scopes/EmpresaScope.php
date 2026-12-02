@@ -35,11 +35,15 @@ class EmpresaScope implements Scope
         }
 
         // Sin empresa resoluble: en consola (seeders, tinker, comandos) se
-        // deja pasar; en una petición HTTP no se devuelve nada, para que un
+        // deja pasar; en cualquier otro caso no se devuelve nada, para que un
         // fallo de autenticación nunca exponga los datos de otra purificadora.
-        if (! app()->runningInConsole()) {
-            $builder->whereRaw('1 = 0');
+        // Las pruebas se comportan como producción, si no nunca comprobarían
+        // este aislamiento.
+        if (app()->runningInConsole() && ! app()->runningUnitTests()) {
+            return;
         }
+
+        $builder->whereRaw('1 = 0');
     }
 
     public static function empresaId(): ?int
