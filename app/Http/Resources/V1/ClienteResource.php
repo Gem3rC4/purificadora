@@ -48,6 +48,15 @@ class ClienteResource extends JsonResource
 
             'garrafones_prestados' => $this->garrafones_prestados,
             'limite_garrafones_prestados' => $this->limite_garrafones_prestados,
+            // Solo vienen en el listado de garrafones prestados.
+            'dias_sin_movimiento' => $this->when(
+                $this->resource->offsetExists('ultimo_movimiento'),
+                fn () => $this->dias_sin_movimiento,
+            ),
+            'ultimo_movimiento' => $this->when(
+                $this->resource->offsetExists('ultimo_movimiento'),
+                fn () => $this->ultimo_movimiento,
+            ),
 
             'precios_especiales' => PrecioClienteResource::collection(
                 $this->whenLoaded('precios'),

@@ -7,6 +7,7 @@ use App\Http\Controllers\Api\V1\CobroController;
 use App\Http\Controllers\Api\V1\CreditoController;
 use App\Http\Controllers\Api\V1\EmpleadoController;
 use App\Http\Controllers\Api\V1\EmpresaController;
+use App\Http\Controllers\Api\V1\GarrafonController;
 use App\Http\Controllers\Api\V1\GastoController;
 use App\Http\Controllers\Api\V1\InicioController;
 use App\Http\Controllers\Api\V1\JornadaRutaController;
@@ -84,6 +85,25 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
 
         Route::get('clientes/{cliente}/estado-cuenta', [CreditoController::class, 'estadoCuenta'])
             ->name('clientes.estado-cuenta');
+
+        /*
+         * Garrafones prestados. El repartidor también registra devoluciones:
+         * muchas veces el cliente le entrega vacíos sin comprarle nada.
+         */
+        Route::get('garrafones/resumen', [GarrafonController::class, 'resumen'])
+            ->name('garrafones.resumen');
+
+        Route::get('garrafones/prestados', [GarrafonController::class, 'prestados'])
+            ->name('garrafones.prestados');
+
+        Route::get('garrafones/flujo', [GarrafonController::class, 'flujo'])
+            ->name('garrafones.flujo');
+
+        Route::get('clientes/{cliente}/garrafones', [GarrafonController::class, 'movimientos'])
+            ->name('clientes.garrafones');
+
+        Route::post('garrafones/movimientos', [GarrafonController::class, 'store'])
+            ->name('garrafones.movimientos');
 
         /*
          * Gastos. El repartidor anota los de la ruta (combustible, un
