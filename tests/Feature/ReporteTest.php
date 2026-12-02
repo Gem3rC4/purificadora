@@ -5,10 +5,12 @@ namespace Tests\Feature;
 use App\Models\CategoriaGasto;
 use App\Models\Cliente;
 use App\Models\Empresa;
+use App\Models\JornadaRuta;
 use App\Models\Producto;
 use App\Models\User;
 use App\Models\Venta;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class ReporteTest extends TestCase
@@ -93,6 +95,68 @@ class ReporteTest extends TestCase
         $this->assertSame(10, $detalle[0]['cantidad']);
         $this->assertEquals(150, $detalle[0]['total']);
         $this->assertEquals(70, $detalle[1]['total']);
+    }
+
+    public static function agrupaciones(): array
+    {
+        return [
+            'por día' => ['dia'],
+            'por producto' => ['producto'],
+            'por cliente' => ['cliente'],
+            'por ruta' => ['ruta'],
+            'por forma de pago' => ['forma_pago'],
+        ];
+    }
+
+    /**
+     * Agrupar por ruta o por cliente obliga a unir otras tablas, y basta
+     * con que una columna quede sin calificar para que el reporte reviente.
+     */
+    #[DataProvider('agrupaciones')]
+    public function test_todas_las_agrupaciones_responden(string $agrupar): void
+    {
+        $jornada = JornadaRuta::factory()->paraEmpresa($this->empresa)->create();
+
+        $this->actingAs($this->admin, 'sanctum')
+            ->postJson(route('api.v1.ventas.store'), [
+                'canal' => Venta::CANAL_RUTA,
+                'jornada_ruta_id' => $jornada->id,
+                'forma_pago' => Venta::PAGO_CONTADO,
+                'items' => [['producto_id' => $this->garrafon->id, 'cantidad' => 10]],
+            ])->assertCreated();
+
+        $this->vender(5);
+
+        $this->actingAs($this->admin, 'sanctum')
+            ->getJson(route('api.v1.reportes.ventas', ['agrupar' => $agrupar]))
+            ->assertOk()
+            ->assertJsonPath('totales.ventas', 225)
+            ->assertJsonStructure(['detalle' => [['etiqueta', 'cantidad', 'total']]]);
+    }
+
+    public function test_agrupar_por_ruta_separa_la_planta_de_cada_camion(): void
+    {
+        $jornada = JornadaRuta::factory()->paraEmpresa($this->empresa)->create();
+
+        $this->actingAs($this->admin, 'sanctum')
+            ->postJson(route('api.v1.ventas.store'), [
+                'canal' => Venta::CANAL_RUTA,
+                'jornada_ruta_id' => $jornada->id,
+                'forma_pago' => Venta::PAGO_CONTADO,
+                'items' => [['producto_id' => $this->garrafon->id, 'cantidad' => 10]],
+            ])->assertCreated();
+
+        $this->vender(5);   // mostrador
+
+        $detalle = collect(
+            $this->actingAs($this->admin, 'sanctum')
+                ->getJson(route('api.v1.reportes.ventas', ['agrupar' => 'ruta']))
+                ->assertOk()
+                ->json('detalle'),
+        )->keyBy('etiqueta');
+
+        $this->assertEqualsWithDelta(75, $detalle['Planta']['total'], 0.01);
+        $this->assertEqualsWithDelta(150, $detalle[$jornada->ruta->nombre]['total'], 0.01);
     }
 
     public function test_el_reporte_agrupa_la_venta_de_mostrador_aparte(): void

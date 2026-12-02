@@ -22,12 +22,14 @@ const FormularioPedido = () => import('../paginas/pedidos/FormularioPedido.vue')
 const ListaGastos = () => import('../paginas/gastos/ListaGastos.vue')
 const FormularioGasto = () => import('../paginas/gastos/FormularioGasto.vue')
 const CategoriasGasto = () => import('../paginas/gastos/CategoriasGasto.vue')
+const ListaEmpleados = () => import('../paginas/empleados/ListaEmpleados.vue')
+const FormularioEmpleado = () => import('../paginas/empleados/FormularioEmpleado.vue')
+const FichaEmpleado = () => import('../paginas/empleados/FichaEmpleado.vue')
+const Reportes = () => import('../paginas/reportes/Reportes.vue')
 
 /** Los módulos que todavía no tienen pantalla, pero sí lugar en el menú. */
 const modulosPendientes = [
     ['garrafones', 'Garrafones'],
-    ['empleados', 'Empleados'],
-    ['reportes', 'Reportes'],
     ['configuracion', 'Configuración'],
 ]
 
@@ -151,6 +153,33 @@ const router = createRouter({
             name: 'categorias-gasto',
             component: CategoriasGasto,
             meta: { soloOficina: true },
+        },
+        {
+            path: '/empleados',
+            name: 'empleados',
+            component: ListaEmpleados,
+        },
+        {
+            path: '/empleados/nuevo',
+            name: 'empleado-nuevo',
+            component: FormularioEmpleado,
+            meta: { soloOficina: true },
+        },
+        {
+            path: '/empleados/:id(\\d+)',
+            name: 'empleado',
+            component: FichaEmpleado,
+        },
+        {
+            path: '/empleados/:id(\\d+)/editar',
+            name: 'empleado-editar',
+            component: FormularioEmpleado,
+            meta: { soloOficina: true },
+        },
+        {
+            path: '/reportes',
+            name: 'reportes',
+            component: Reportes,
         },
         {
             path: '/:pathMatch(.*)*',

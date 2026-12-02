@@ -28,9 +28,11 @@ class ReporteController extends Controller
             'agrupar' => ['nullable', Rule::in(['dia', 'producto', 'cliente', 'ruta', 'forma_pago'])],
         ]);
 
+        // Las columnas van calificadas: al agrupar por ruta o por cliente
+        // la consulta lleva JOIN y los nombres sueltos se vuelven ambiguos.
         $base = fn () => Venta::activas()
-            ->whereDate('fecha_hora', '>=', $desde)
-            ->whereDate('fecha_hora', '<=', $hasta);
+            ->whereDate('ventas.fecha_hora', '>=', $desde)
+            ->whereDate('ventas.fecha_hora', '<=', $hasta);
 
         $totales = [
             'ventas' => round((float) $base()->sum('total'), 2),
@@ -56,8 +58,8 @@ class ReporteController extends Controller
         [$desde, $hasta] = $this->periodo($request);
 
         $ventas = Venta::activas()
-            ->whereDate('fecha_hora', '>=', $desde)
-            ->whereDate('fecha_hora', '<=', $hasta);
+            ->whereDate('ventas.fecha_hora', '>=', $desde)
+            ->whereDate('ventas.fecha_hora', '<=', $hasta);
 
         $ingresos = round((float) $ventas->clone()->sum('total'), 2);
 
@@ -151,10 +153,10 @@ class ReporteController extends Controller
                 ->selectRaw("COALESCE(rutas.nombre, 'Planta') as etiqueta, COUNT(*) as cantidad, SUM(ventas.total) as total")
                 ->groupBy('etiqueta'),
             'forma_pago' => $ventas
-                ->selectRaw('forma_pago as etiqueta, COUNT(*) as cantidad, SUM(total) as total')
-                ->groupBy('forma_pago'),
+                ->selectRaw('ventas.forma_pago as etiqueta, COUNT(*) as cantidad, SUM(ventas.total) as total')
+                ->groupBy('ventas.forma_pago'),
             default => $ventas
-                ->selectRaw('DATE(fecha_hora) as etiqueta, COUNT(*) as cantidad, SUM(total) as total')
+                ->selectRaw('DATE(ventas.fecha_hora) as etiqueta, COUNT(*) as cantidad, SUM(ventas.total) as total')
                 ->groupBy('etiqueta'),
         };
 

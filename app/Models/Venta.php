@@ -84,8 +84,12 @@ class Venta extends Model
         return $this->envases_entregados - $this->envases_recibidos;
     }
 
+    /**
+     * Se califica la columna porque este scope se usa en reportes que
+     * unen jornadas_ruta, que también tiene «estado».
+     */
     public function scopeActivas($query)
     {
-        return $query->where('estado', self::ESTADO_ACTIVA);
+        return $query->where($query->getModel()->qualifyColumn('estado'), self::ESTADO_ACTIVA);
     }
 }
