@@ -2,8 +2,12 @@
 
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\ClienteController;
+use App\Http\Controllers\Api\V1\EmpleadoController;
+use App\Http\Controllers\Api\V1\JornadaRutaController;
 use App\Http\Controllers\Api\V1\PedidoController;
 use App\Http\Controllers\Api\V1\ProductoController;
+use App\Http\Controllers\Api\V1\RutaController;
+use App\Http\Controllers\Api\V1\VehiculoController;
 use App\Http\Controllers\Api\V1\VentaController;
 use Illuminate\Support\Facades\Route;
 
@@ -36,6 +40,22 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::apiResource('ventas', VentaController::class)
             ->only(['index', 'show', 'store']);
 
+        /*
+         * Rutas del día. El repartidor consulta la suya y registra el
+         * regreso con el conteo de efectivo; cargar el camión y cerrar el
+         * cuadre son de oficina.
+         */
+        Route::apiResource('rutas', RutaController::class)->only(['index', 'show']);
+        Route::apiResource('vehiculos', VehiculoController::class)->only(['index', 'show']);
+        Route::apiResource('empleados', EmpleadoController::class)->only(['index', 'show']);
+
+        Route::apiResource('jornadas', JornadaRutaController::class)
+            ->only(['index', 'show'])
+            ->parameters(['jornadas' => 'jornada']);
+
+        Route::put('jornadas/{jornada}/regreso', [JornadaRutaController::class, 'regreso'])
+            ->name('jornadas.regreso');
+
         Route::middleware('rol:admin,operador')->group(function () {
             Route::apiResource('clientes', ClienteController::class)
                 ->except(['index', 'show']);
@@ -57,6 +77,28 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
 
             Route::put('ventas/{venta}/anular', [VentaController::class, 'anular'])
                 ->name('ventas.anular');
+
+            Route::apiResource('rutas', RutaController::class)->except(['index', 'show']);
+            Route::apiResource('vehiculos', VehiculoController::class)->except(['index', 'show']);
+            Route::apiResource('empleados', EmpleadoController::class)->except(['index', 'show']);
+
+            Route::apiResource('jornadas', JornadaRutaController::class)
+                ->only(['store'])
+                ->parameters(['jornadas' => 'jornada']);
+
+            Route::put('jornadas/{jornada}/recargar', [JornadaRutaController::class, 'recargar'])
+                ->name('jornadas.recargar');
+
+            Route::put('jornadas/{jornada}/cerrar', [JornadaRutaController::class, 'cerrar'])
+                ->name('jornadas.cerrar');
+
+            Route::put('jornadas/{jornada}/anular', [JornadaRutaController::class, 'anular'])
+                ->name('jornadas.anular');
         });
+
+        // Reabrir un cuadre ya firmado es solo del dueño.
+        Route::middleware('rol:admin')
+            ->put('jornadas/{jornada}/reabrir', [JornadaRutaController::class, 'reabrir'])
+            ->name('jornadas.reabrir');
     });
 });

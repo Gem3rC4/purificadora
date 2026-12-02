@@ -6,6 +6,7 @@ use App\Models\CategoriaGasto;
 use App\Models\Cliente;
 use App\Models\Empleado;
 use App\Models\Empresa;
+use App\Models\MovimientoInventario;
 use App\Models\PrecioCliente;
 use App\Models\Producto;
 use App\Models\Ruta;
@@ -81,6 +82,33 @@ class PurificadoraDemoSeeder extends Seeder
                     ['empresa_id' => $empresa->id, 'nombre' => $insumo],
                     ['tipo' => Producto::TIPO_INSUMO, 'vendible' => false],
                 );
+            }
+
+            // Existencia inicial en planta, para que la primera carga de
+            // camión no deje la bodega en negativo.
+            foreach (Producto::where('controla_existencia', true)->get() as $producto) {
+                if ((float) $producto->existencia > 0) {
+                    continue;
+                }
+
+                $cantidad = $producto->tipo === Producto::TIPO_GARRAFON ? 500 : 100;
+
+                $producto->update([
+                    'existencia' => $cantidad,
+                    'existencia_minima' => $producto->tipo === Producto::TIPO_GARRAFON ? 80 : 20,
+                ]);
+
+                MovimientoInventario::create([
+                    'empresa_id' => $empresa->id,
+                    'producto_id' => $producto->id,
+                    'fecha_hora' => now(),
+                    'tipo' => MovimientoInventario::TIPO_AJUSTE,
+                    'cantidad' => $cantidad,
+                    'existencia_anterior' => 0,
+                    'existencia_nueva' => $cantidad,
+                    'concepto' => 'Existencia inicial',
+                    'registrado_por' => $admin->id,
+                ]);
             }
 
             // --- Empleados ---
@@ -175,7 +203,6 @@ class PurificadoraDemoSeeder extends Seeder
                 );
             }
 
-            unset($admin);
         });
     }
 }
