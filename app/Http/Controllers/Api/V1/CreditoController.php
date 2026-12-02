@@ -110,10 +110,7 @@ class CreditoController extends Controller
                 'vencido' => round($vencido, 2),
                 'por_vencer' => round(max($saldo, 0) - $vencido, 2),
                 'limite_credito' => $cliente->limite_credito,
-                'disponible' => round(
-                    max(0, (float) $cliente->limite_credito - max($saldo, 0)),
-                    2,
-                ),
+                'disponible' => $cliente->creditoDisponible(),
                 'garrafones_prestados' => $cliente->garrafones_prestados,
             ],
             'movimientos' => MovimientoCreditoResource::collection($movimientos),

@@ -270,11 +270,15 @@ class RegistrarVenta
             );
         }
 
-        if (! $cliente->tieneCreditoDisponible($pagos['credito'])) {
-            $disponible = number_format(
-                max(0, (float) $cliente->limite_credito - (float) $cliente->saldo_credito),
-                2,
+        if (! $cliente->tieneLimiteDeCreditoDefinido()) {
+            throw new ReglaDeNegocio(
+                "«{$cliente->nombre}» tiene el crédito activado pero sin límite. Asígnele uno antes de fiarle.",
+                'forma_pago',
             );
+        }
+
+        if (! $cliente->tieneCreditoDisponible($pagos['credito'])) {
+            $disponible = number_format($cliente->creditoDisponible(), 2);
 
             throw new ReglaDeNegocio(
                 "«{$cliente->nombre}» ya llegó a su límite de crédito. Disponible: Q {$disponible}.",

@@ -44,7 +44,14 @@ class GuardarClienteRequest extends FormRequest
             ],
             'orden_en_ruta' => ['nullable', 'integer', 'min:1', 'max:999'],
             'permite_credito' => ['boolean'],
-            'limite_credito' => ['numeric', 'min:0'],
+            // Activar el crédito sin escribir un límite dejaba al cliente
+            // con crédito ilimitado, que es lo contrario de lo que el dueño
+            // cree que está haciendo.
+            'limite_credito' => [
+                'numeric',
+                Rule::requiredIf(fn () => $this->boolean('permite_credito')),
+                Rule::when($this->boolean('permite_credito'), ['min:0.01'], ['min:0']),
+            ],
             'dias_credito' => ['integer', 'min:0', 'max:365'],
             'limite_garrafones_prestados' => ['nullable', 'integer', 'min:0'],
             'notas' => ['nullable', 'string'],
@@ -73,6 +80,8 @@ class GuardarClienteRequest extends FormRequest
         return [
             'codigo.unique' => 'Ya existe otro cliente con ese código.',
             'ruta_id.exists' => 'La ruta seleccionada no existe en esta purificadora.',
+            'limite_credito.required' => 'Si le autoriza crédito, indique hasta cuánto puede deberle.',
+            'limite_credito.min' => 'El límite de crédito tiene que ser mayor que cero.',
         ];
     }
 }

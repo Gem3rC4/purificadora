@@ -10,6 +10,8 @@ use App\Models\Correlativo;
 use App\Models\JornadaRuta;
 use App\Models\Pedido;
 use App\Models\Producto;
+use App\Models\User;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
@@ -61,8 +63,47 @@ class PedidoController extends Controller
         $datos = $request->validated();
         $usuario = $request->user();
 
-        $pedido = DB::transaction(function () use ($datos, $usuario) {
+        if (! empty($datos['uuid']) && $yaExistia = $this->pedidoConUuid($datos['uuid'])) {
+            return (new PedidoResource($yaExistia))
+                ->response()
+                ->setStatusCode(Response::HTTP_OK);
+        }
+
+        try {
+            $pedido = $this->crear($datos, $usuario);
+        } catch (UniqueConstraintViolationException $e) {
+            // Dos reintentos del celular llegaron a la vez.
+            $yaGuardado = ! empty($datos['uuid']) ? $this->pedidoConUuid($datos['uuid']) : null;
+
+            if (! $yaGuardado) {
+                throw $e;
+            }
+
+            return (new PedidoResource($yaGuardado))
+                ->response()
+                ->setStatusCode(Response::HTTP_OK);
+        }
+
+        return (new PedidoResource($pedido->load('cliente', 'ruta', 'items.producto')))
+            ->response()
+            ->setStatusCode(Response::HTTP_CREATED);
+    }
+
+    private function pedidoConUuid(string $uuid): ?Pedido
+    {
+        return Pedido::with('cliente', 'ruta', 'items.producto')
+            ->where('uuid', $uuid)
+            ->first();
+    }
+
+    /**
+     * @param  array<string, mixed>  $datos
+     */
+    private function crear(array $datos, User $usuario): Pedido
+    {
+        return DB::transaction(function () use ($datos, $usuario) {
             $pedido = Pedido::create([
+                'uuid' => $datos['uuid'] ?? null,
                 'empresa_id' => $usuario->empresa_id,
                 'numero' => Correlativo::siguiente($usuario->empresa_id, Correlativo::PEDIDO),
                 'cliente_id' => $datos['cliente_id'],
@@ -83,10 +124,6 @@ class PedidoController extends Controller
 
             return $pedido;
         });
-
-        return (new PedidoResource($pedido->load('cliente', 'ruta', 'items.producto')))
-            ->response()
-            ->setStatusCode(Response::HTTP_CREATED);
     }
 
     public function show(Pedido $pedido): PedidoResource

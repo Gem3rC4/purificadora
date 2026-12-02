@@ -119,7 +119,8 @@ class CobroApiTest extends TestCase
     {
         $cargo = $this->fiar(4);   // Q60
 
-        $this->cobrar(['monto' => 100])->assertCreated();
+        // Cobrar por encima de la deuda va marcado como anticipo.
+        $this->cobrar(['monto' => 100, 'es_anticipo' => true])->assertCreated();
 
         $this->assertSame('0.00', $cargo->fresh()->saldo_pendiente);
         // El saldo negativo es lo que el cliente tiene a favor.

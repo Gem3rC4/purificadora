@@ -28,6 +28,9 @@ class RegistrarCobroRequest extends FormRequest
                     ->whereNull('deleted_at'),
             ],
             'monto' => ['required', 'numeric', 'min:0.01', 'max:9999999'],
+            // Cobrar más de lo que el cliente debe tiene que ser
+            // deliberado, no un error de dedo.
+            'es_anticipo' => ['boolean'],
             'forma_pago' => ['nullable', Rule::in(['efectivo', 'transferencia', 'deposito', 'cheque'])],
             // Un depósito o transferencia sin número de boleta no se puede
             // rastrear después con el banco.

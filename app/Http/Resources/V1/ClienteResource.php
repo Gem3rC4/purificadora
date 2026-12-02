@@ -38,6 +38,7 @@ class ClienteResource extends JsonResource
                 'permite' => $this->permite_credito,
                 'limite' => $this->limite_credito,
                 'saldo' => $this->saldo_credito,
+                'disponible' => $this->creditoDisponible(),
                 'dias' => $this->dias_credito,
                 'vencido' => $this->when(
                     $this->relationLoaded('cargosVencidos'),

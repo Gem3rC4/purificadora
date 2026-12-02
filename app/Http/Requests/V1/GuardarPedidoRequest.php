@@ -20,6 +20,9 @@ class GuardarPedidoRequest extends FormRequest
         $empresaId = $this->user()->empresa_id;
 
         return [
+            // Lo genera el celular para que un reintento al recuperar
+            // señal no cree el pedido dos veces.
+            'uuid' => ['nullable', 'uuid'],
             'cliente_id' => [
                 'required',
                 Rule::exists('clientes', 'id')

@@ -181,6 +181,7 @@ class EstadoCuentaTest extends TestCase
             ->postJson(route('api.v1.cobros.store'), [
                 'cliente_id' => $rosa->id,
                 'monto' => 100,
+                'es_anticipo' => true,
             ])->assertCreated();
 
         $this->actingAs($this->admin, 'sanctum')

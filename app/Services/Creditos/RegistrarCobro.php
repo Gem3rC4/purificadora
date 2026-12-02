@@ -70,6 +70,29 @@ class RegistrarCobro
                 throw new ReglaDeNegocio('El abono tiene que ser mayor que cero.', 'monto');
             }
 
+            // Un dedazo (Q10,000 en vez de Q100) dejaría al cliente con un
+            // saldo a favor que nunca entró a la caja, y con el que después
+            // podría llevarse producto. Cobrar de más tiene que ser una
+            // decisión, no un descuido: los anticipos se marcan.
+            $deuda = $cliente->deuda();
+
+            if ($monto > $deuda && ! ($datos['es_anticipo'] ?? false)) {
+                throw new ReglaDeNegocio(
+                    $deuda > 0
+                        ? sprintf(
+                            '«%s» debe Q %s y el abono es de Q %s. Corrija el monto o márquelo como anticipo.',
+                            $cliente->nombre,
+                            number_format($deuda, 2),
+                            number_format($monto, 2),
+                        )
+                        : sprintf(
+                            '«%s» no debe nada. Si está recibiendo un adelanto, márquelo como anticipo.',
+                            $cliente->nombre,
+                        ),
+                    'monto',
+                );
+            }
+
             $jornada = $this->resolverJornada($datos, $usuario);
             $fechaHora = isset($datos['fecha_hora'])
                 ? Carbon::parse($datos['fecha_hora'])

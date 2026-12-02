@@ -73,17 +73,40 @@ class Cliente extends Model
             ->whereDate('fecha_vencimiento', '<', today());
     }
 
+    /**
+     * Un límite en cero es «no se le fía», no «se le fía sin tope». Lo
+     * contrario sería abrirle la caja a quien el dueño creyó dejar en cero.
+     */
+    public function tieneLimiteDeCreditoDefinido(): bool
+    {
+        return (float) $this->limite_credito > 0;
+    }
+
+    /** Deuda viva del cliente; lo que pagó de más no cuenta como deuda. */
+    public function deuda(): float
+    {
+        return max((float) $this->saldo_credito, 0);
+    }
+
     public function tieneCreditoDisponible(float $monto): bool
     {
-        if (! $this->permite_credito) {
+        if (! $this->permite_credito || ! $this->tieneLimiteDeCreditoDefinido()) {
             return false;
         }
 
-        if ((float) $this->limite_credito <= 0) {
-            return true; // sin límite definido
+        // Se mide contra la deuda, no contra el saldo: un abono de más deja
+        // saldo a favor, y eso no debe subirle el techo de crédito.
+        return ($this->deuda() + $monto) <= (float) $this->limite_credito;
+    }
+
+    /** Cuánto más se le puede fiar hoy. */
+    public function creditoDisponible(): float
+    {
+        if (! $this->permite_credito) {
+            return 0.0;
         }
 
-        return ((float) $this->saldo_credito + $monto) <= (float) $this->limite_credito;
+        return round(max(0, (float) $this->limite_credito - $this->deuda()), 2);
     }
 
     public function scopeActivos($query)

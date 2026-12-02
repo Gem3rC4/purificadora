@@ -15,6 +15,9 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        // Laravel ya no aplica un freno a /api por defecto: hay que pedirlo.
+        $middleware->throttleApi('api');
+
         $middleware->alias([
             'empresa.activa' => AsegurarEmpresaActiva::class,
             'rol' => AsegurarRol::class,
