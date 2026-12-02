@@ -18,6 +18,11 @@ return Application::configure(basePath: dirname(__DIR__))
         // Laravel ya no aplica un freno a /api por defecto: hay que pedirlo.
         $middleware->throttleApi('api');
 
+        // Sin esto, un navegador que abra una URL de la API sin sesión
+        // busca una ruta llamada «login» que no existe y revienta con un
+        // error 500 en vez de mandar a la pantalla de entrada.
+        $middleware->redirectGuestsTo('/entrar');
+
         $middleware->alias([
             'empresa.activa' => AsegurarEmpresaActiva::class,
             'rol' => AsegurarRol::class,

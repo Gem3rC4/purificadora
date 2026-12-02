@@ -6,4 +6,31 @@
 @theme {
     --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
         'Segoe UI Symbol', 'Noto Color Emoji';
+
+    /* Azul petróleo del menú lateral. */
+    --color-agua-950: #0a2232;
+    --color-agua-900: #0e2b3d;
+    --color-agua-800: #14384d;
+    --color-agua-700: #1b4a63;
+
+    /* Turquesa de la marca: botones, enlaces y la barra de hoy. */
+    --color-marca-50: #ecfdff;
+    --color-marca-100: #cff9fb;
+    --color-marca-200: #a5edf4;
+    --color-marca-300: #67dbe9;
+    --color-marca-400: #22c0d6;
+    --color-marca-500: #0ba3bc;
+    --color-marca-600: #0d7f99;
+    --color-marca-700: #12677c;
+
+    /* Fondo de las pantallas. */
+    --color-lienzo: #eff5f9;
+}
+
+/*
+ * Tipos de letra tabulares en cifras de dinero: así las columnas de
+ * quetzales quedan alineadas aunque cambien los dígitos.
+ */
+@utility cifras {
+    font-variant-numeric: tabular-nums;
 }
