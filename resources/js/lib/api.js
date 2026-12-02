@@ -42,6 +42,20 @@ api.interceptors.response.use(
 )
 
 /**
+ * Los errores de validación campo por campo, para pintarlos junto a su
+ * casilla en vez de todos juntos arriba.
+ *
+ * @returns {Record<string, string>}
+ */
+export function erroresDeValidacion(error) {
+    const errores = error?.response?.data?.errors ?? {}
+
+    return Object.fromEntries(
+        Object.entries(errores).map(([campo, mensajes]) => [campo, mensajes[0]]),
+    )
+}
+
+/**
  * Convierte la respuesta de error en algo que se le pueda enseñar a una
  * persona. El backend ya manda los mensajes en español.
  */

@@ -2,6 +2,7 @@
 
 use App\Http\Middleware\AsegurarEmpresaActiva;
 use App\Http\Middleware\AsegurarRol;
+use App\Http\Middleware\NormalizarBooleanosDeConsulta;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -17,6 +18,12 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         // Laravel ya no aplica un freno a /api por defecto: hay que pedirlo.
         $middleware->throttleApi('api');
+
+        // «?con_saldo=true» es lo que manda cualquier cliente HTTP, pero la
+        // regla `boolean` solo admite 1 y 0.
+        $middleware->api(prepend: [
+            NormalizarBooleanosDeConsulta::class,
+        ]);
 
         // Sin esto, un navegador que abra una URL de la API sin sesión
         // busca una ruta llamada «login» que no existe y revienta con un

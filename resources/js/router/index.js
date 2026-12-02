@@ -5,13 +5,15 @@ import { cuandoCaduqueLaSesion } from '../lib/api'
 const Entrar = () => import('../paginas/Entrar.vue')
 const Inicio = () => import('../paginas/Inicio.vue')
 const EnConstruccion = () => import('../paginas/EnConstruccion.vue')
+const ListaClientes = () => import('../paginas/clientes/ListaClientes.vue')
+const FormularioCliente = () => import('../paginas/clientes/FormularioCliente.vue')
+const FichaCliente = () => import('../paginas/clientes/FichaCliente.vue')
 
 /** Los módulos que todavía no tienen pantalla, pero sí lugar en el menú. */
 const modulosPendientes = [
     ['ventas', 'Ventas'],
     ['pedidos', 'Pedidos'],
     ['rutas', 'Rutas y repartidores'],
-    ['clientes', 'Clientes'],
     ['garrafones', 'Garrafones'],
     ['creditos', 'Créditos y cobros'],
     ['empleados', 'Empleados'],
@@ -41,6 +43,28 @@ const router = createRouter({
             props: { titulo },
         })),
         {
+            path: '/clientes',
+            name: 'clientes',
+            component: ListaClientes,
+        },
+        {
+            path: '/clientes/nuevo',
+            name: 'cliente-nuevo',
+            component: FormularioCliente,
+            meta: { soloOficina: true },
+        },
+        {
+            path: '/clientes/:id(\\d+)',
+            name: 'cliente',
+            component: FichaCliente,
+        },
+        {
+            path: '/clientes/:id(\\d+)/editar',
+            name: 'cliente-editar',
+            component: FormularioCliente,
+            meta: { soloOficina: true },
+        },
+        {
             path: '/:pathMatch(.*)*',
             name: 'no-encontrada',
             component: EnConstruccion,
@@ -66,6 +90,11 @@ router.beforeEach(async (destino) => {
         sesion.olvidar()
 
         return { name: 'entrar' }
+    }
+
+    // Dar de alta y corregir es trabajo de oficina, no de ruta.
+    if (destino.meta.soloOficina && sesion.esRepartidor) {
+        return { name: 'clientes' }
     }
 
     return true

@@ -48,8 +48,11 @@ class GuardarClienteRequest extends FormRequest
             // con crédito ilimitado, que es lo contrario de lo que el dueño
             // cree que está haciendo.
             'limite_credito' => [
-                'numeric',
+                // «nullable» va primero para que, al no mandar nada, el
+                // error sea «falta el límite» y no «no es un número».
+                'nullable',
                 Rule::requiredIf(fn () => $this->boolean('permite_credito')),
+                'numeric',
                 Rule::when($this->boolean('permite_credito'), ['min:0.01'], ['min:0']),
             ],
             'dias_credito' => ['integer', 'min:0', 'max:365'],
