@@ -11,11 +11,13 @@ const FichaCliente = () => import('../paginas/clientes/FichaCliente.vue')
 const ListaVentas = () => import('../paginas/ventas/ListaVentas.vue')
 const NuevaVenta = () => import('../paginas/ventas/NuevaVenta.vue')
 const FichaVenta = () => import('../paginas/ventas/FichaVenta.vue')
+const ListaRutas = () => import('../paginas/rutas/ListaRutas.vue')
+const CargarCamion = () => import('../paginas/rutas/CargarCamion.vue')
+const CuadreDeRuta = () => import('../paginas/rutas/CuadreDeRuta.vue')
 
 /** Los módulos que todavía no tienen pantalla, pero sí lugar en el menú. */
 const modulosPendientes = [
     ['pedidos', 'Pedidos'],
-    ['rutas', 'Rutas y repartidores'],
     ['garrafones', 'Garrafones'],
     ['creditos', 'Créditos y cobros'],
     ['empleados', 'Empleados'],
@@ -80,6 +82,22 @@ const router = createRouter({
             path: '/ventas/:id(\\d+)',
             name: 'venta',
             component: FichaVenta,
+        },
+        {
+            path: '/rutas',
+            name: 'rutas',
+            component: ListaRutas,
+        },
+        {
+            path: '/rutas/cargar',
+            name: 'cargar-camion',
+            component: CargarCamion,
+            meta: { soloOficina: true },
+        },
+        {
+            path: '/rutas/jornada/:id(\\d+)',
+            name: 'cuadre',
+            component: CuadreDeRuta,
         },
         {
             path: '/:pathMatch(.*)*',

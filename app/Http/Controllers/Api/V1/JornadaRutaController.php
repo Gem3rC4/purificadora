@@ -79,6 +79,18 @@ class JornadaRutaController extends Controller
     {
         $jornada->exigirQuePuedaOperarla($request->user());
 
+        return $this->jornadaCompleta($jornada);
+    }
+
+    /**
+     * La jornada con todo lo que la pantalla de cuadre necesita.
+     *
+     * Las operaciones que la modifican devuelven esto mismo: si una
+     * respuesta trajera menos relaciones, la pantalla perdería las
+     * entregas al guardar el regreso.
+     */
+    private function jornadaCompleta(JornadaRuta $jornada): JornadaRutaResource
+    {
         return new JornadaRutaResource($jornada->load([
             'ruta', 'repartidor', 'ayudante', 'vehiculo',
             'carga.producto', 'conteoEfectivo',
@@ -128,7 +140,7 @@ class JornadaRutaController extends Controller
             'carga.*.cantidad' => ['required', 'integer', 'min:1', 'max:99999'],
         ]);
 
-        return new JornadaRutaResource(
+        return $this->jornadaCompleta(
             $cargarCamion->recargar($jornada, $validado['carga'], $request->user()),
         );
     }
@@ -139,7 +151,7 @@ class JornadaRutaController extends Controller
         JornadaRuta $jornada,
         RegistrarRegreso $registrarRegreso,
     ): JornadaRutaResource {
-        return new JornadaRutaResource(
+        return $this->jornadaCompleta(
             $registrarRegreso($jornada, $request->validated(), $request->user()),
         );
     }
@@ -149,7 +161,7 @@ class JornadaRutaController extends Controller
         JornadaRuta $jornada,
         CerrarJornada $cerrarJornada,
     ): JornadaRutaResource {
-        return new JornadaRutaResource(
+        return $this->jornadaCompleta(
             $cerrarJornada($jornada, $request->validated(), $request->user()),
         );
     }
@@ -161,7 +173,7 @@ class JornadaRutaController extends Controller
             'motivo' => ['required', 'string', 'min:4', 'max:255'],
         ]);
 
-        return new JornadaRutaResource(
+        return $this->jornadaCompleta(
             $reabrirJornada($jornada, $validado['motivo'], $request->user()),
         );
     }
@@ -173,7 +185,7 @@ class JornadaRutaController extends Controller
             'motivo' => ['required', 'string', 'min:4', 'max:255'],
         ]);
 
-        return new JornadaRutaResource(
+        return $this->jornadaCompleta(
             $anularJornada($jornada, $validado['motivo'], $request->user()),
         );
     }
