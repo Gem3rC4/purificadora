@@ -2,6 +2,8 @@
 
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\ClienteController;
+use App\Http\Controllers\Api\V1\CobroController;
+use App\Http\Controllers\Api\V1\CreditoController;
 use App\Http\Controllers\Api\V1\EmpleadoController;
 use App\Http\Controllers\Api\V1\JornadaRutaController;
 use App\Http\Controllers\Api\V1\PedidoController;
@@ -56,6 +58,22 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::put('jornadas/{jornada}/regreso', [JornadaRutaController::class, 'regreso'])
             ->name('jornadas.regreso');
 
+        /*
+         * Créditos y cobros. El repartidor cobra en la ruta; anular un
+         * abono es de oficina.
+         */
+        Route::apiResource('cobros', CobroController::class)
+            ->only(['index', 'show', 'store']);
+
+        Route::get('creditos/resumen', [CreditoController::class, 'resumen'])
+            ->name('creditos.resumen');
+
+        Route::get('creditos/vencidos', [CreditoController::class, 'vencidos'])
+            ->name('creditos.vencidos');
+
+        Route::get('clientes/{cliente}/estado-cuenta', [CreditoController::class, 'estadoCuenta'])
+            ->name('clientes.estado-cuenta');
+
         Route::middleware('rol:admin,operador')->group(function () {
             Route::apiResource('clientes', ClienteController::class)
                 ->except(['index', 'show']);
@@ -94,6 +112,9 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
 
             Route::put('jornadas/{jornada}/anular', [JornadaRutaController::class, 'anular'])
                 ->name('jornadas.anular');
+
+            Route::put('cobros/{cobro}/anular', [CobroController::class, 'anular'])
+                ->name('cobros.anular');
         });
 
         // Reabrir un cuadre ya firmado es solo del dueño.
