@@ -1,13 +1,17 @@
 <?php
 
 use App\Http\Controllers\Api\V1\AuthController;
+use App\Http\Controllers\Api\V1\CategoriaGastoController;
 use App\Http\Controllers\Api\V1\ClienteController;
 use App\Http\Controllers\Api\V1\CobroController;
 use App\Http\Controllers\Api\V1\CreditoController;
 use App\Http\Controllers\Api\V1\EmpleadoController;
+use App\Http\Controllers\Api\V1\GastoController;
+use App\Http\Controllers\Api\V1\InicioController;
 use App\Http\Controllers\Api\V1\JornadaRutaController;
 use App\Http\Controllers\Api\V1\PedidoController;
 use App\Http\Controllers\Api\V1\ProductoController;
+use App\Http\Controllers\Api\V1\ReporteController;
 use App\Http\Controllers\Api\V1\RutaController;
 use App\Http\Controllers\Api\V1\VehiculoController;
 use App\Http\Controllers\Api\V1\VentaController;
@@ -74,6 +78,17 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::get('clientes/{cliente}/estado-cuenta', [CreditoController::class, 'estadoCuenta'])
             ->name('clientes.estado-cuenta');
 
+        /*
+         * Gastos. El repartidor anota los de la ruta (combustible, un
+         * repuesto); el resto es de oficina.
+         */
+        Route::apiResource('categorias-gasto', CategoriaGastoController::class)
+            ->only(['index'])
+            ->parameters(['categorias-gasto' => 'categoria']);
+
+        Route::apiResource('gastos', GastoController::class)
+            ->only(['index', 'show', 'store']);
+
         Route::middleware('rol:admin,operador')->group(function () {
             Route::apiResource('clientes', ClienteController::class)
                 ->except(['index', 'show']);
@@ -115,6 +130,29 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
 
             Route::put('cobros/{cobro}/anular', [CobroController::class, 'anular'])
                 ->name('cobros.anular');
+
+            Route::apiResource('categorias-gasto', CategoriaGastoController::class)
+                ->only(['store', 'update', 'destroy'])
+                ->parameters(['categorias-gasto' => 'categoria']);
+
+            Route::apiResource('gastos', GastoController::class)
+                ->only(['update', 'destroy']);
+        });
+
+        /*
+         * Inicio y reportes: el dueño ve el negocio completo, el operador
+         * no necesita el estado de resultados.
+         */
+        Route::middleware('rol:admin,operador')->group(function () {
+            Route::get('inicio', InicioController::class)->name('inicio');
+        });
+
+        Route::middleware('rol:admin')->group(function () {
+            Route::get('reportes/ventas', [ReporteController::class, 'ventas'])
+                ->name('reportes.ventas');
+
+            Route::get('reportes/resultado', [ReporteController::class, 'resultado'])
+                ->name('reportes.resultado');
         });
 
         // Reabrir un cuadre ya firmado es solo del dueño.

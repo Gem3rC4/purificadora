@@ -41,6 +41,9 @@ class RegistrarVentaRequest extends FormRequest
                     ->whereNull('deleted_at'),
             ],
             'jornada_ruta_id' => [
+                // Una venta de mostrador puede mandarlo explícitamente en
+                // nulo; solo la de ruta lo exige.
+                'nullable',
                 'required_if:canal,ruta',
                 Rule::exists('jornadas_ruta', 'id')->where('empresa_id', $empresaId),
             ],
