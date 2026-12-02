@@ -8,10 +8,12 @@ const EnConstruccion = () => import('../paginas/EnConstruccion.vue')
 const ListaClientes = () => import('../paginas/clientes/ListaClientes.vue')
 const FormularioCliente = () => import('../paginas/clientes/FormularioCliente.vue')
 const FichaCliente = () => import('../paginas/clientes/FichaCliente.vue')
+const ListaVentas = () => import('../paginas/ventas/ListaVentas.vue')
+const NuevaVenta = () => import('../paginas/ventas/NuevaVenta.vue')
+const FichaVenta = () => import('../paginas/ventas/FichaVenta.vue')
 
 /** Los módulos que todavía no tienen pantalla, pero sí lugar en el menú. */
 const modulosPendientes = [
-    ['ventas', 'Ventas'],
     ['pedidos', 'Pedidos'],
     ['rutas', 'Rutas y repartidores'],
     ['garrafones', 'Garrafones'],
@@ -63,6 +65,21 @@ const router = createRouter({
             name: 'cliente-editar',
             component: FormularioCliente,
             meta: { soloOficina: true },
+        },
+        {
+            path: '/ventas',
+            name: 'ventas',
+            component: ListaVentas,
+        },
+        {
+            path: '/ventas/nueva',
+            name: 'venta-nueva',
+            component: NuevaVenta,
+        },
+        {
+            path: '/ventas/:id(\\d+)',
+            name: 'venta',
+            component: FichaVenta,
         },
         {
             path: '/:pathMatch(.*)*',
