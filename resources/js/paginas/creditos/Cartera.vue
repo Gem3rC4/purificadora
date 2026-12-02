@@ -1,0 +1,162 @@
+<script setup>
+import { onMounted, ref, watch } from 'vue'
+import { api, mensajeDeError } from '../../lib/api'
+import { numero, quetzales } from '../../lib/formato'
+import EncabezadoPagina from '../../componentes/EncabezadoPagina.vue'
+import Estado from '../../componentes/Estado.vue'
+import TarjetaIndicador from '../../componentes/TarjetaIndicador.vue'
+
+const resumen = ref(null)
+const morosos = ref([])
+const cargando = ref(true)
+const error = ref('')
+const diasMinimos = ref('0')
+
+const PLAZOS = [
+    { valor: '0', texto: 'Todos los vencidos' },
+    { valor: '15', texto: 'Más de 15 días' },
+    { valor: '30', texto: 'Más de 30 días' },
+    { valor: '60', texto: 'Más de 60 días' },
+]
+
+async function cargar() {
+    cargando.value = true
+    error.value = ''
+
+    try {
+        const [r, v] = await Promise.all([
+            api.get('/creditos/resumen'),
+            api.get('/creditos/vencidos', { params: { dias_minimos: diasMinimos.value } }),
+        ])
+
+        resumen.value = r.data.data
+        morosos.value = v.data.data
+    } catch (e) {
+        error.value = mensajeDeError(e, 'No se pudo cargar la cartera.')
+    } finally {
+        cargando.value = false
+    }
+}
+
+watch(diasMinimos, cargar)
+
+onMounted(cargar)
+</script>
+
+<template>
+    <div class="flex flex-col gap-6">
+        <EncabezadoPagina titulo="Créditos y cobros" descripcion="Quién debe, desde cuándo y cuánto está vencido.">
+            <template #acciones>
+                <RouterLink
+                    to="/creditos/cobros"
+                    class="rounded-xl border border-slate-200 bg-white px-5 py-3 text-sm font-semibold text-agua-900 transition hover:border-marca-300 hover:text-marca-700"
+                >
+                    Cobros registrados
+                </RouterLink>
+                <RouterLink
+                    to="/creditos/cobrar"
+                    class="rounded-xl bg-marca-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-marca-700"
+                >
+                    + Registrar cobro
+                </RouterLink>
+            </template>
+        </EncabezadoPagina>
+
+        <Estado :cargando="cargando" :error="error" texto-cargando="Cargando la cartera…" @reintentar="cargar">
+            <template v-if="resumen">
+                <section class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                    <TarjetaIndicador
+                        titulo="Por cobrar"
+                        :valor="quetzales(resumen.por_cobrar)"
+                        :nota="`${resumen.clientes_con_saldo} cliente(s) con saldo`"
+                    />
+                    <TarjetaIndicador
+                        titulo="Vencido"
+                        :valor="quetzales(resumen.vencido)"
+                        :nota="resumen.clientes_vencidos
+                            ? `${resumen.clientes_vencidos} cliente(s) con pago atrasado`
+                            : 'Nadie atrasado'"
+                        :tono="resumen.vencido > 0 ? 'atencion' : 'bien'"
+                    />
+                    <TarjetaIndicador
+                        titulo="Todavía en plazo"
+                        :valor="quetzales(resumen.por_vencer)"
+                        nota="Aún no se les puede reclamar"
+                    />
+                    <TarjetaIndicador
+                        titulo="Garrafones prestados"
+                        :valor="numero(resumen.garrafones_prestados)"
+                        nota="En poder de los clientes"
+                    />
+                </section>
+
+                <section class="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200/70">
+                    <header class="mb-4 flex flex-wrap items-center justify-between gap-3">
+                        <h2 class="text-lg font-semibold text-agua-950">Quién debe y está atrasado</h2>
+                        <select
+                            v-model="diasMinimos"
+                            aria-label="Filtrar por días de atraso"
+                            class="rounded-xl border border-slate-200 px-3 py-2.5 text-sm focus:border-marca-500 focus:ring-2 focus:ring-marca-200 focus:outline-none"
+                        >
+                            <option v-for="plazo in PLAZOS" :key="plazo.valor" :value="plazo.valor">
+                                {{ plazo.texto }}
+                            </option>
+                        </select>
+                    </header>
+
+                    <p v-if="!morosos.length" class="py-10 text-center text-slate-500">
+                        Nadie con pagos atrasados. Buena señal.
+                    </p>
+
+                    <div v-else class="-mx-5 overflow-x-auto px-5">
+                        <table class="w-full min-w-[680px] text-sm">
+                            <thead>
+                                <tr class="border-b border-slate-200 text-left text-slate-500">
+                                    <th class="pb-3 pr-3 font-medium">Cliente</th>
+                                    <th class="pb-3 pr-3 font-medium">Teléfono</th>
+                                    <th class="pb-3 pr-3 font-medium">Ruta</th>
+                                    <th class="pb-3 pr-3 text-right font-medium">Debe</th>
+                                    <th class="pb-3 pr-3 text-right font-medium">Vencido</th>
+                                    <th class="pb-3 font-medium"><span class="sr-only">Acciones</span></th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-100">
+                                <tr v-for="cliente in morosos" :key="cliente.id">
+                                    <td class="py-3 pr-3">
+                                        <RouterLink
+                                            :to="`/clientes/${cliente.id}`"
+                                            class="font-semibold text-agua-950 hover:text-marca-700"
+                                        >
+                                            {{ cliente.nombre }}
+                                        </RouterLink>
+                                    </td>
+                                    <td class="py-3 pr-3 text-slate-700">
+                                        <a v-if="cliente.telefono" :href="`tel:${cliente.telefono}`" class="hover:text-marca-700">
+                                            {{ cliente.telefono }}
+                                        </a>
+                                        <span v-else>—</span>
+                                    </td>
+                                    <td class="py-3 pr-3 text-slate-700">{{ cliente.ruta?.nombre ?? '—' }}</td>
+                                    <td class="cifras py-3 pr-3 text-right font-semibold text-agua-950">
+                                        {{ quetzales(cliente.credito.saldo) }}
+                                    </td>
+                                    <td class="cifras py-3 pr-3 text-right font-semibold text-amber-700">
+                                        {{ quetzales(cliente.credito.vencido ?? 0) }}
+                                    </td>
+                                    <td class="py-3 text-right whitespace-nowrap">
+                                        <RouterLink
+                                            :to="`/creditos/cobrar?cliente=${cliente.id}`"
+                                            class="text-sm font-medium text-marca-600 hover:text-marca-700"
+                                        >
+                                            Cobrar
+                                        </RouterLink>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
+            </template>
+        </Estado>
+    </div>
+</template>

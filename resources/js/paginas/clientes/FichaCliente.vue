@@ -104,7 +104,7 @@ onMounted(cargar)
                             Editar
                         </RouterLink>
                         <RouterLink
-                            to="/creditos"
+                            :to="`/creditos/cobrar?cliente=${cliente.id}`"
                             class="rounded-xl bg-marca-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-marca-700"
                         >
                             Registrar cobro
