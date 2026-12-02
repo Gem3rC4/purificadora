@@ -17,13 +17,16 @@ const CuadreDeRuta = () => import('../paginas/rutas/CuadreDeRuta.vue')
 const Cartera = () => import('../paginas/creditos/Cartera.vue')
 const RegistrarCobro = () => import('../paginas/creditos/RegistrarCobro.vue')
 const ListaCobros = () => import('../paginas/creditos/ListaCobros.vue')
+const ListaPedidos = () => import('../paginas/pedidos/ListaPedidos.vue')
+const FormularioPedido = () => import('../paginas/pedidos/FormularioPedido.vue')
+const ListaGastos = () => import('../paginas/gastos/ListaGastos.vue')
+const FormularioGasto = () => import('../paginas/gastos/FormularioGasto.vue')
+const CategoriasGasto = () => import('../paginas/gastos/CategoriasGasto.vue')
 
 /** Los módulos que todavía no tienen pantalla, pero sí lugar en el menú. */
 const modulosPendientes = [
-    ['pedidos', 'Pedidos'],
     ['garrafones', 'Garrafones'],
     ['empleados', 'Empleados'],
-    ['gastos', 'Gastos'],
     ['reportes', 'Reportes'],
     ['configuracion', 'Configuración'],
 ]
@@ -116,6 +119,38 @@ const router = createRouter({
             path: '/creditos/cobros',
             name: 'cobros',
             component: ListaCobros,
+        },
+        {
+            path: '/pedidos',
+            name: 'pedidos',
+            component: ListaPedidos,
+        },
+        {
+            path: '/pedidos/nuevo',
+            name: 'pedido-nuevo',
+            component: FormularioPedido,
+        },
+        {
+            path: '/gastos',
+            name: 'gastos',
+            component: ListaGastos,
+        },
+        {
+            path: '/gastos/nuevo',
+            name: 'gasto-nuevo',
+            component: FormularioGasto,
+        },
+        {
+            path: '/gastos/:id(\\d+)/editar',
+            name: 'gasto-editar',
+            component: FormularioGasto,
+            meta: { soloOficina: true },
+        },
+        {
+            path: '/gastos/categorias',
+            name: 'categorias-gasto',
+            component: CategoriasGasto,
+            meta: { soloOficina: true },
         },
         {
             path: '/:pathMatch(.*)*',

@@ -247,10 +247,13 @@ onMounted(cargar)
                             </div>
                         </dl>
 
+                        <!-- Si gastó más de lo que cobró, el dinero va al revés. -->
                         <p class="mt-3 flex items-center justify-between gap-3 rounded-lg bg-slate-100 px-3 py-3">
-                            <span class="font-semibold text-agua-950">Debe entregar</span>
+                            <span class="font-semibold text-agua-950">
+                                {{ Number(jornada.dinero.debe_entregar) < 0 ? 'Se le debe al repartidor' : 'Debe entregar' }}
+                            </span>
                             <span class="cifras text-xl font-bold text-agua-950">
-                                {{ quetzales(jornada.dinero.debe_entregar) }}
+                                {{ quetzales(Math.abs(Number(jornada.dinero.debe_entregar))) }}
                             </span>
                         </p>
 

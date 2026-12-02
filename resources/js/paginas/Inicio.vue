@@ -308,7 +308,7 @@ function resumenDeCaja(ruta) {
                                 </p>
                             </div>
                             <RouterLink
-                                to="/rutas"
+                                to="/pedidos"
                                 class="shrink-0 rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold text-agua-900 transition hover:border-marca-300 hover:text-marca-700"
                             >
                                 Asignar a ruta

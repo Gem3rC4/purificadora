@@ -155,9 +155,11 @@ onMounted(cargar)
                     </dl>
 
                     <div class="flex items-baseline justify-between gap-3 border-t border-slate-100 pt-3">
-                        <span class="text-sm text-slate-500">Debe entregar</span>
+                        <span class="text-sm text-slate-500">
+                            {{ Number(jornada.dinero.debe_entregar) < 0 ? 'Se le debe' : 'Debe entregar' }}
+                        </span>
                         <span class="cifras text-xl font-bold text-agua-950">
-                            {{ quetzales(jornada.dinero.debe_entregar) }}
+                            {{ quetzales(Math.abs(Number(jornada.dinero.debe_entregar))) }}
                         </span>
                     </div>
 
