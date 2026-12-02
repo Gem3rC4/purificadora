@@ -61,11 +61,11 @@ class ReporteController extends Controller
 
         $ingresos = round((float) $ventas->clone()->sum('total'), 2);
 
-        // Costo del producto vendido, con el costo que tiene hoy cada uno.
+        // Costo del producto vendido, con el costo congelado en cada línea
+        // al momento de venderla.
         $costo = round((float) VentaItem::query()
-            ->join('productos', 'productos.id', '=', 'venta_items.producto_id')
             ->whereIn('venta_id', $ventas->clone()->select('ventas.id'))
-            ->selectRaw('COALESCE(SUM(venta_items.cantidad * productos.costo), 0) as total')
+            ->selectRaw('COALESCE(SUM(cantidad * costo_unitario), 0) as total')
             ->value('total'), 2);
 
         $gastos = Gasto::query()

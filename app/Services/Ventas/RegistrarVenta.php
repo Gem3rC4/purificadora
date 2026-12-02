@@ -14,6 +14,7 @@ use App\Models\Producto;
 use App\Models\User;
 use App\Models\Venta;
 use App\Services\Rutas\RecalcularJornada;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -37,10 +38,27 @@ class RegistrarVenta
             return $existente->load('items.producto', 'cliente');
         }
 
+        try {
+            return $this->registrar($datos, $usuario);
+        } catch (UniqueConstraintViolationException $e) {
+            // Dos reintentos del celular llegaron a la vez: el primero ya
+            // guardó la venta, así que se devuelve esa.
+            $yaGuardada = $datos->uuid ? Venta::where('uuid', $datos->uuid)->first() : null;
+
+            if (! $yaGuardada) {
+                throw $e;
+            }
+
+            return $yaGuardada->load('items.producto', 'cliente');
+        }
+    }
+
+    private function registrar(DatosVenta $datos, User $usuario): Venta
+    {
         return DB::transaction(function () use ($datos, $usuario) {
             $empresaId = $usuario->empresa_id;
             $cliente = $this->resolverCliente($datos);
-            $jornada = $this->resolverJornada($datos);
+            $jornada = $this->resolverJornada($datos, $usuario);
 
             $lineas = $this->construirLineas($datos, $cliente);
             $totales = $this->calcularTotales($lineas, $datos);
@@ -103,7 +121,7 @@ class RegistrarVenta
         return $cliente;
     }
 
-    private function resolverJornada(DatosVenta $datos): ?JornadaRuta
+    private function resolverJornada(DatosVenta $datos, User $usuario): ?JornadaRuta
     {
         if (! $datos->jornadaRutaId) {
             if ($datos->canal === Venta::CANAL_RUTA) {
@@ -121,6 +139,8 @@ class RegistrarVenta
         if (! $jornada) {
             throw new ReglaDeNegocio('La ruta no existe en esta purificadora.', 'jornada_ruta_id');
         }
+
+        $jornada->exigirQuePuedaOperarla($usuario);
 
         if (in_array($jornada->estado, [JornadaRuta::ESTADO_CERRADA, JornadaRuta::ESTADO_ANULADA], true)) {
             throw new ReglaDeNegocio(
@@ -170,6 +190,9 @@ class RegistrarVenta
                 'producto_id' => $producto->id,
                 'cantidad' => $cantidad,
                 'precio_unitario' => $precioLista,
+                // Se congela el costo de hoy: si mañana sube, el resultado
+                // de este mes no debe moverse.
+                'costo_unitario' => (float) $producto->costo,
                 'descuento' => round(($precioLista - $precioCobrado) * $cantidad, 2),
                 'importe' => round($precioCobrado * $cantidad, 2),
             ];
@@ -271,7 +294,7 @@ class RegistrarVenta
      */
     private function descargarInventario(Venta $venta, array $lineas, ?JornadaRuta $jornada): void
     {
-        if ($jornada) {
+        if ($jornada || $venta->canal === Venta::CANAL_RUTA) {
             return;
         }
 

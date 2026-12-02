@@ -42,9 +42,13 @@ class RegistrarVentaRequest extends FormRequest
             ],
             'jornada_ruta_id' => [
                 // Una venta de mostrador puede mandarlo explícitamente en
-                // nulo; solo la de ruta lo exige.
+                // nulo, pero no con un valor: quien decide si se descuenta
+                // el inventario de planta es la jornada, así que canal y
+                // jornada tienen que decir lo mismo o el agua saldría de la
+                // nada.
                 'nullable',
                 'required_if:canal,ruta',
+                'prohibited_unless:canal,ruta',
                 Rule::exists('jornadas_ruta', 'id')->where('empresa_id', $empresaId),
             ],
             'pedido_id' => [
@@ -84,6 +88,7 @@ class RegistrarVentaRequest extends FormRequest
         return [
             'items.required' => 'La venta necesita al menos un producto.',
             'jornada_ruta_id.required_if' => 'Una venta en ruta necesita la jornada del camión.',
+            'jornada_ruta_id.prohibited_unless' => 'Una venta de mostrador no lleva ruta.',
             'monto_contado.required_if' => 'En un pago mixto hay que indicar cuánto se pagó de contado.',
         ];
     }

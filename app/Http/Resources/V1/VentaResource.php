@@ -48,6 +48,7 @@ class VentaResource extends JsonResource
                 'producto' => $item->relationLoaded('producto') ? $item->producto->nombre : null,
                 'cantidad' => $item->cantidad,
                 'precio_unitario' => $item->precio_unitario,
+                'costo_unitario' => $request->user()?->esAdmin() ? $item->costo_unitario : null,
                 'descuento' => $item->descuento,
                 'importe' => $item->importe,
             ])),

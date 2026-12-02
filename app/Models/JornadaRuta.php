@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Exceptions\ReglaDeNegocio;
 use App\Models\Concerns\PerteneceAEmpresa;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -116,5 +117,43 @@ class JornadaRuta extends Model
     public function cuadra(): bool
     {
         return abs((float) $this->faltante) < 0.01;
+    }
+
+    /**
+     * Oficina puede tocar cualquier ruta; un repartidor solo aquella en la
+     * que va, sea como responsable o como ayudante.
+     */
+    public function puedeOperarla(User $usuario): bool
+    {
+        if (! $usuario->esRepartidor()) {
+            return true;
+        }
+
+        // Se busca sin el filtro global y acotando a la empresa de la
+        // jornada: así la comprobación no depende de que la sesión ya esté
+        // resuelta, que es de lo que justamente protege.
+        $empleadoId = Empleado::withoutGlobalScopes()
+            ->where('user_id', $usuario->id)
+            ->where('empresa_id', $this->empresa_id)
+            ->value('id');
+
+        return $empleadoId !== null
+            && in_array((int) $empleadoId, [$this->repartidor_id, $this->ayudante_id], true);
+    }
+
+    /**
+     * Sin esta barrera, un repartidor podría reescribir el conteo de
+     * efectivo de otro y dejarle un faltante que no es suyo.
+     *
+     * @throws ReglaDeNegocio
+     */
+    public function exigirQuePuedaOperarla(User $usuario): void
+    {
+        if (! $this->puedeOperarla($usuario)) {
+            throw new ReglaDeNegocio(
+                'Esta ruta no es suya. Solo puede trabajar sobre la ruta que le asignaron.',
+                'jornada_ruta_id',
+            );
+        }
     }
 }

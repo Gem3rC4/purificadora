@@ -15,6 +15,7 @@ class VentaItem extends Model
     {
         return [
             'precio_unitario' => 'decimal:2',
+            'costo_unitario' => 'decimal:2',
             'descuento' => 'decimal:2',
             'importe' => 'decimal:2',
         ];

@@ -15,6 +15,8 @@ use Illuminate\Support\Facades\DB;
  */
 class AnularJornada
 {
+    public function __construct(private readonly RecalcularJornada $recalcularJornada) {}
+
     public function __invoke(JornadaRuta $jornada, string $motivo, User $usuario): JornadaRuta
     {
         return DB::transaction(function () use ($jornada, $motivo, $usuario) {
@@ -43,7 +45,8 @@ class AnularJornada
                 'cerrada_at' => now(),
             ])->save();
 
-            return $jornada->load('ruta', 'repartidor', 'carga.producto');
+            return ($this->recalcularJornada)($jornada)
+                ->load('ruta', 'repartidor', 'carga.producto');
         });
     }
 

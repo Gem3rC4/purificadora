@@ -15,6 +15,7 @@ use App\Models\User;
 use App\Models\Vehiculo;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 
 /**
  * Datos de arranque de una purificadora de ejemplo, con los nombres y
@@ -115,7 +116,7 @@ class PurificadoraDemoSeeder extends Seeder
             $repartidores = [];
 
             foreach (['Juan López', 'Pedro Hernández', 'Mario García'] as $nombre) {
-                $repartidores[$nombre] = Empleado::firstOrCreate(
+                $empleado = Empleado::firstOrCreate(
                     ['empresa_id' => $empresa->id, 'nombre' => $nombre],
                     [
                         'puesto' => Empleado::PUESTO_REPARTIDOR,
@@ -124,6 +125,25 @@ class PurificadoraDemoSeeder extends Seeder
                         'fecha_ingreso' => now()->subYear(),
                     ],
                 );
+
+                // Cada repartidor entra al sistema desde su celular, y el
+                // usuario tiene que estar ligado a su empleado para que el
+                // sistema sepa cuál es su ruta.
+                $correo = Str::of($nombre)->ascii()->lower()->replace(' ', '.')->append('@aguaviva.test');
+
+                $usuario = User::firstOrCreate(
+                    ['email' => (string) $correo],
+                    [
+                        'empresa_id' => $empresa->id,
+                        'name' => $nombre,
+                        'password' => Hash::make('password'),
+                        'rol' => User::ROL_REPARTIDOR,
+                    ],
+                );
+
+                $empleado->update(['user_id' => $usuario->id]);
+
+                $repartidores[$nombre] = $empleado;
             }
 
             // --- Vehículos y rutas ---

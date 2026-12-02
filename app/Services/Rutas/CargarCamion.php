@@ -76,19 +76,23 @@ class CargarCamion
         });
     }
 
-    /** Una ruta no puede tener dos camiones el mismo día. */
+    /**
+     * Una ruta no puede andar en dos camiones a la vez, pero sí puede salir
+     * otra vez el mismo día una vez cerrada la salida anterior: el segundo
+     * viaje de la tarde es normal.
+     */
     private function exigirRutaLibre(int $rutaId, Carbon $fecha): void
     {
         $abierta = JornadaRuta::where('ruta_id', $rutaId)
             ->whereDate('fecha', $fecha)
-            ->where('estado', '!=', JornadaRuta::ESTADO_ANULADA)
+            ->whereNotIn('estado', [JornadaRuta::ESTADO_CERRADA, JornadaRuta::ESTADO_ANULADA])
             ->exists();
 
         if ($abierta) {
             $ruta = Ruta::find($rutaId);
 
             throw new ReglaDeNegocio(
-                "«{$ruta?->nombre}» ya salió ese día. Ciérrela antes de volver a cargarla.",
+                "«{$ruta?->nombre}» todavía anda en ruta. Ciérrela antes de volver a cargarla.",
                 'ruta_id',
             );
         }

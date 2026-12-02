@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Cliente;
+use App\Models\Empleado;
 use App\Models\Empresa;
 use App\Models\JornadaRuta;
 use App\Models\Producto;
@@ -37,6 +38,10 @@ class VentaEnRutaTest extends TestCase
         $this->empresa = Empresa::factory()->create();
         $this->repartidor = User::factory()->repartidor()->deEmpresa($this->empresa)->create();
         $this->jornada = JornadaRuta::factory()->paraEmpresa($this->empresa)->create();
+
+        // El usuario del celular es el repartidor que va en esa ruta.
+        Empleado::withoutGlobalScopes()->whereKey($this->jornada->repartidor_id)
+            ->update(['user_id' => $this->repartidor->id]);
 
         $this->garrafon = Producto::factory()->garrafon()->create([
             'empresa_id' => $this->empresa->id,

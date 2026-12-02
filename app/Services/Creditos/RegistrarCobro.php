@@ -11,6 +11,7 @@ use App\Models\JornadaRuta;
 use App\Models\MovimientoCredito;
 use App\Models\User;
 use App\Services\Rutas\RecalcularJornada;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -36,6 +37,26 @@ class RegistrarCobro
             return $existente->load('cliente', 'aplicaciones.cargo');
         }
 
+        try {
+            return $this->registrar($datos, $usuario);
+        } catch (UniqueConstraintViolationException $e) {
+            $yaGuardado = ! empty($datos['uuid'])
+                ? Cobro::where('uuid', $datos['uuid'])->first()
+                : null;
+
+            if (! $yaGuardado) {
+                throw $e;
+            }
+
+            return $yaGuardado->load('cliente', 'aplicaciones.cargo');
+        }
+    }
+
+    /**
+     * @param  array<string, mixed>  $datos
+     */
+    private function registrar(array $datos, User $usuario): Cobro
+    {
         return DB::transaction(function () use ($datos, $usuario) {
             $cliente = Cliente::lockForUpdate()->find($datos['cliente_id']);
 
@@ -49,7 +70,7 @@ class RegistrarCobro
                 throw new ReglaDeNegocio('El abono tiene que ser mayor que cero.', 'monto');
             }
 
-            $jornada = $this->resolverJornada($datos);
+            $jornada = $this->resolverJornada($datos, $usuario);
             $fechaHora = isset($datos['fecha_hora'])
                 ? Carbon::parse($datos['fecha_hora'])
                 : now();
@@ -84,7 +105,7 @@ class RegistrarCobro
     /**
      * @param  array<string, mixed>  $datos
      */
-    private function resolverJornada(array $datos): ?JornadaRuta
+    private function resolverJornada(array $datos, User $usuario): ?JornadaRuta
     {
         if (empty($datos['jornada_ruta_id'])) {
             return null;
@@ -95,6 +116,8 @@ class RegistrarCobro
         if (! $jornada) {
             throw new ReglaDeNegocio('La ruta no existe en esta purificadora.', 'jornada_ruta_id');
         }
+
+        $jornada->exigirQuePuedaOperarla($usuario);
 
         if (in_array($jornada->estado, [JornadaRuta::ESTADO_CERRADA, JornadaRuta::ESTADO_ANULADA], true)) {
             throw new ReglaDeNegocio(

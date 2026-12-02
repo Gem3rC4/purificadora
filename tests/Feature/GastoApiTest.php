@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\CategoriaGasto;
+use App\Models\Empleado;
 use App\Models\Empresa;
 use App\Models\Gasto;
 use App\Models\JornadaRuta;
@@ -193,6 +194,8 @@ class GastoApiTest extends TestCase
     {
         $repartidor = User::factory()->repartidor()->deEmpresa($this->empresa)->create();
         $jornada = JornadaRuta::factory()->paraEmpresa($this->empresa)->create();
+
+        Empleado::withoutGlobalScopes()->whereKey($jornada->repartidor_id)->update(['user_id' => $repartidor->id]);
 
         $gasto = $this->actingAs($repartidor, 'sanctum')
             ->postJson(route('api.v1.gastos.store'), [

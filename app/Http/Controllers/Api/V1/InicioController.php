@@ -142,7 +142,7 @@ class InicioController extends Controller
     {
         $alertas = [];
 
-        foreach (JornadaRuta::with('repartidor')->whereDate('fecha', today())->get() as $jornada) {
+        foreach (JornadaRuta::with(['ruta', 'repartidor'])->whereDate('fecha', today())->get() as $jornada) {
             if ((float) $jornada->faltante > 0 && ! $jornada->estaCerrada()) {
                 $alertas[] = [
                     'tipo' => 'faltante_ruta',

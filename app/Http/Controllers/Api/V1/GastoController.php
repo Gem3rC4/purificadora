@@ -8,6 +8,7 @@ use App\Http\Requests\V1\GuardarGastoRequest;
 use App\Http\Resources\V1\GastoResource;
 use App\Models\Gasto;
 use App\Models\JornadaRuta;
+use App\Models\User;
 use App\Services\Rutas\RecalcularJornada;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -63,7 +64,7 @@ class GastoController extends Controller
         }
 
         $gasto = DB::transaction(function () use ($datos, $request) {
-            $jornada = $this->jornadaAbierta($datos['jornada_ruta_id'] ?? null);
+            $jornada = $this->jornadaAbierta($datos['jornada_ruta_id'] ?? null, $request->user());
 
             $gasto = Gasto::create([
                 ...$datos,
@@ -94,14 +95,16 @@ class GastoController extends Controller
 
         DB::transaction(function () use ($request, $gasto) {
             $datos = $request->validated();
-            $this->jornadaAbierta($datos['jornada_ruta_id'] ?? null);
+            $this->jornadaAbierta($datos['jornada_ruta_id'] ?? null, $request->user());
+
+            // Se guarda antes del update: después, Eloquent ya sincronizó
+            // los originales y la ruta anterior se perdería sin recalcular,
+            // quedándose con el gasto descontado.
+            $jornadaAnterior = $gasto->jornada_ruta_id;
 
             $gasto->update($datos);
 
-            foreach (array_unique(array_filter([
-                $gasto->getOriginal('jornada_ruta_id'),
-                $gasto->jornada_ruta_id,
-            ])) as $jornadaId) {
+            foreach (array_unique(array_filter([$jornadaAnterior, $gasto->jornada_ruta_id])) as $jornadaId) {
                 if ($jornada = JornadaRuta::find($jornadaId)) {
                     ($this->recalcularJornada)($jornada);
                 }
@@ -128,13 +131,15 @@ class GastoController extends Controller
         return response()->json(null, Response::HTTP_NO_CONTENT);
     }
 
-    private function jornadaAbierta(?int $jornadaId): ?JornadaRuta
+    private function jornadaAbierta(?int $jornadaId, User $usuario): ?JornadaRuta
     {
         if (! $jornadaId) {
             return null;
         }
 
         $jornada = JornadaRuta::findOrFail($jornadaId);
+
+        $jornada->exigirQuePuedaOperarla($usuario);
 
         if (in_array($jornada->estado, [JornadaRuta::ESTADO_CERRADA, JornadaRuta::ESTADO_ANULADA], true)) {
             throw new ReglaDeNegocio(

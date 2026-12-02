@@ -27,6 +27,8 @@ class RegistrarRegreso
         return DB::transaction(function () use ($jornada, $datos, $usuario) {
             $jornada->refresh();
 
+            $jornada->exigirQuePuedaOperarla($usuario);
+
             if ($jornada->estaCerrada()) {
                 throw new ReglaDeNegocio(
                     'Esta ruta ya está cerrada. Reábrala si necesita corregir el conteo.',
@@ -41,8 +43,6 @@ class RegistrarRegreso
                 'monto_entregado' => $entregado,
                 'estado' => JornadaRuta::ESTADO_EN_CUADRE,
             ])->save();
-
-            unset($usuario);
 
             return ($this->recalcularJornada)($jornada)
                 ->load('ruta', 'repartidor', 'carga.producto', 'conteoEfectivo');
@@ -62,8 +62,24 @@ class RegistrarRegreso
 
         // Lo que no se menciona se da por no regresado: el repartidor tiene
         // que contar todo el camión, no solo lo que le conviene.
-        foreach ($jornada->carga()->get() as $linea) {
-            $linea->cantidad_regresada = $porProducto[$linea->producto_id] ?? 0;
+        foreach ($jornada->carga()->with('producto')->get() as $linea) {
+            $cantidad = $porProducto[$linea->producto_id] ?? 0;
+            $cabenEnElCamion = $linea->cantidad_cargada + $linea->cantidad_recargada - $linea->cantidad_vendida;
+
+            // Un dedazo (900 en vez de 90) acabaría inflando la bodega al
+            // cerrar, con un movimiento de inventario que respalda el error.
+            if ($cantidad > max($cabenEnElCamion, 0)) {
+                throw new ReglaDeNegocio(sprintf(
+                    'No pueden regresar %d de «%s»: salieron %d y se vendieron %d, así que a lo sumo vuelven %d.',
+                    $cantidad,
+                    $linea->producto?->nombre ?? 'ese producto',
+                    $linea->cantidad_cargada + $linea->cantidad_recargada,
+                    $linea->cantidad_vendida,
+                    max($cabenEnElCamion, 0),
+                ), 'regreso');
+            }
+
+            $linea->cantidad_regresada = $cantidad;
             $linea->save();
         }
     }
