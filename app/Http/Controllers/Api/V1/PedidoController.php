@@ -122,7 +122,7 @@ class PedidoController extends Controller
 
             $this->guardarItems($pedido, $datos['items']);
 
-            return $pedido;
+            return $pedido->refresh();
         });
     }
 

@@ -7,6 +7,7 @@ use App\Http\Requests\V1\AbrirJornadaRequest;
 use App\Http\Requests\V1\CerrarJornadaRequest;
 use App\Http\Requests\V1\RegistrarRegresoRequest;
 use App\Http\Resources\V1\JornadaRutaResource;
+use App\Models\Empleado;
 use App\Models\JornadaRuta;
 use App\Services\Rutas\AnularJornada;
 use App\Services\Rutas\CargarCamion;
@@ -50,6 +51,12 @@ class JornadaRutaController extends Controller
 
         $jornadas = JornadaRuta::query()
             ->with(['ruta', 'repartidor', 'vehiculo'])
+            // El faltante de un compañero es información de planilla: el
+            // repartidor solo ve las rutas en las que va él.
+            ->when($this->empleadoDelRepartidor($request), fn ($q, $empleadoId) => $q
+                ->where(fn ($sub) => $sub
+                    ->where('repartidor_id', $empleadoId)
+                    ->orWhere('ayudante_id', $empleadoId)))
             ->when(
                 $sinRangoDeFechas,
                 fn ($q) => $q->whereDate('fecha', $validado['fecha'] ?? today()),
@@ -68,13 +75,33 @@ class JornadaRutaController extends Controller
         return JornadaRutaResource::collection($jornadas);
     }
 
-    public function show(JornadaRuta $jornada): JornadaRutaResource
+    public function show(Request $request, JornadaRuta $jornada): JornadaRutaResource
     {
+        $jornada->exigirQuePuedaOperarla($request->user());
+
         return new JornadaRutaResource($jornada->load([
             'ruta', 'repartidor', 'ayudante', 'vehiculo',
             'carga.producto', 'conteoEfectivo',
             'ventas.cliente', 'ventas.items.producto',
         ]));
+    }
+
+    /**
+     * El id de empleado cuando quien consulta es un repartidor; null para
+     * la oficina, que ve todas las rutas.
+     */
+    private function empleadoDelRepartidor(Request $request): ?int
+    {
+        $usuario = $request->user();
+
+        if (! $usuario->esRepartidor()) {
+            return null;
+        }
+
+        return Empleado::withoutGlobalScopes()
+            ->where('user_id', $usuario->id)
+            ->where('empresa_id', $usuario->empresa_id)
+            ->value('id') ?? 0;   // 0 no coincide con nadie: no ve ninguna
     }
 
     /** Cargar camión: abre la jornada y saca el producto de la bodega. */

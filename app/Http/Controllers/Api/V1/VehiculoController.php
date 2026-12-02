@@ -29,7 +29,7 @@ class VehiculoController extends Controller
 
     public function store(GuardarVehiculoRequest $request): JsonResponse
     {
-        $vehiculo = Vehiculo::create($request->validated());
+        $vehiculo = Vehiculo::create($request->validated())->refresh();
 
         return (new VehiculoResource($vehiculo))
             ->response()

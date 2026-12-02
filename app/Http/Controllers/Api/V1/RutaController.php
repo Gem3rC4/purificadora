@@ -32,7 +32,7 @@ class RutaController extends Controller
 
     public function store(GuardarRutaRequest $request): JsonResponse
     {
-        $ruta = Ruta::create($request->validated());
+        $ruta = Ruta::create($request->validated())->refresh();
 
         return (new RutaResource($ruta->load('repartidor')))
             ->response()

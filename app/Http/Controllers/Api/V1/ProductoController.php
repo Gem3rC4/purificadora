@@ -60,7 +60,7 @@ class ProductoController extends Controller
 
     public function store(GuardarProductoRequest $request): JsonResponse
     {
-        $producto = Producto::create($request->validated());
+        $producto = Producto::create($request->validated())->refresh();
 
         return (new ProductoResource($producto))
             ->response()

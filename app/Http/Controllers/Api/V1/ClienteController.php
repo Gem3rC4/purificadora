@@ -60,7 +60,9 @@ class ClienteController extends Controller
 
     public function store(GuardarClienteRequest $request): JsonResponse
     {
-        $cliente = Cliente::create($request->validated());
+        // refresh() trae los valores por defecto de la base: sin él, la
+        // respuesta del alta devuelve nulos donde el GET devuelve ceros.
+        $cliente = Cliente::create($request->validated())->refresh();
 
         return (new ClienteResource($cliente->load('ruta')))
             ->response()

@@ -33,7 +33,7 @@ class EmpleadoController extends Controller
 
     public function store(GuardarEmpleadoRequest $request): JsonResponse
     {
-        $empleado = Empleado::create($request->validated());
+        $empleado = Empleado::create($request->validated())->refresh();
 
         return (new EmpleadoResource($empleado))
             ->response()

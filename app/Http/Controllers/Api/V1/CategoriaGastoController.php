@@ -32,7 +32,7 @@ class CategoriaGastoController extends Controller
 
     public function store(GuardarCategoriaGastoRequest $request): JsonResponse
     {
-        $categoria = CategoriaGasto::create($request->validated());
+        $categoria = CategoriaGasto::create($request->validated())->refresh();
 
         return (new CategoriaGastoResource($categoria))
             ->response()

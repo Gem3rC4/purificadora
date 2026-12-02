@@ -10,6 +10,7 @@ use App\Models\Gasto;
 use App\Models\JornadaRuta;
 use App\Models\User;
 use App\Services\Rutas\RecalcularJornada;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
@@ -63,7 +64,34 @@ class GastoController extends Controller
                 ->setStatusCode(Response::HTTP_OK);
         }
 
-        $gasto = DB::transaction(function () use ($datos, $request) {
+        try {
+            $gasto = $this->crear($datos, $request);
+        } catch (UniqueConstraintViolationException $e) {
+            // Dos reintentos del celular llegaron a la vez.
+            $yaGuardado = ! empty($datos['uuid'])
+                ? Gasto::where('uuid', $datos['uuid'])->first()
+                : null;
+
+            if (! $yaGuardado) {
+                throw $e;
+            }
+
+            return (new GastoResource($yaGuardado->load('categoria', 'empleado', 'vehiculo')))
+                ->response()
+                ->setStatusCode(Response::HTTP_OK);
+        }
+
+        return (new GastoResource($gasto->load('categoria', 'empleado', 'vehiculo')))
+            ->response()
+            ->setStatusCode(Response::HTTP_CREATED);
+    }
+
+    /**
+     * @param  array<string, mixed>  $datos
+     */
+    private function crear(array $datos, Request $request): Gasto
+    {
+        return DB::transaction(function () use ($datos, $request) {
             $jornada = $this->jornadaAbierta($datos['jornada_ruta_id'] ?? null, $request->user());
 
             $gasto = Gasto::create([
@@ -76,12 +104,8 @@ class GastoController extends Controller
                 ($this->recalcularJornada)($jornada);
             }
 
-            return $gasto;
+            return $gasto->refresh();
         });
-
-        return (new GastoResource($gasto->load('categoria', 'empleado', 'vehiculo')))
-            ->response()
-            ->setStatusCode(Response::HTTP_CREATED);
     }
 
     public function show(Gasto $gasto): GastoResource

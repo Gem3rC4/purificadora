@@ -2,6 +2,8 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\Empresa;
+use App\Models\Scopes\EmpresaScope;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -13,8 +15,15 @@ use Symfony\Component\HttpFoundation\Response;
  */
 class AsegurarEmpresaActiva
 {
+    /** Cabecera con la que el superadministrador elige purificadora. */
+    public const CABECERA_EMPRESA = 'X-Empresa';
+
     public function handle(Request $request, Closure $next): Response
     {
+        // En un worker de larga vida el valor anterior podría sobrevivir a
+        // la petición; se limpia siempre al entrar.
+        EmpresaScope::usarEmpresa(null);
+
         $usuario = $request->user();
 
         if (! $usuario->activo) {
@@ -24,7 +33,7 @@ class AsegurarEmpresaActiva
         }
 
         if ($usuario->esSuperadmin()) {
-            return $next($request);
+            return $this->atenderAlSuperadmin($request, $next);
         }
 
         if (! $usuario->empresa || ! $usuario->empresa->activo) {
@@ -32,6 +41,38 @@ class AsegurarEmpresaActiva
                 'message' => 'La purificadora no está activa.',
             ], Response::HTTP_FORBIDDEN);
         }
+
+        return $next($request);
+    }
+
+    /**
+     * El superadministrador no pertenece a ninguna purificadora, así que
+     * indica en cuál trabaja con la cabecera X-Empresa. Sin ella no ve
+     * datos de nadie, que es justo lo que debe pasar.
+     */
+    private function atenderAlSuperadmin(Request $request, Closure $next): Response
+    {
+        $empresaId = $request->header(self::CABECERA_EMPRESA);
+
+        if (blank($empresaId)) {
+            return $next($request);
+        }
+
+        $empresa = Empresa::find((int) $empresaId);
+
+        if (! $empresa) {
+            return response()->json([
+                'message' => 'Esa purificadora no existe.',
+            ], Response::HTTP_NOT_FOUND);
+        }
+
+        if (! $empresa->activo) {
+            return response()->json([
+                'message' => 'Esa purificadora no está activa.',
+            ], Response::HTTP_FORBIDDEN);
+        }
+
+        EmpresaScope::usarEmpresa($empresa->id);
 
         return $next($request);
     }

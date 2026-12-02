@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\V1\ClienteController;
 use App\Http\Controllers\Api\V1\CobroController;
 use App\Http\Controllers\Api\V1\CreditoController;
 use App\Http\Controllers\Api\V1\EmpleadoController;
+use App\Http\Controllers\Api\V1\EmpresaController;
 use App\Http\Controllers\Api\V1\GastoController;
 use App\Http\Controllers\Api\V1\InicioController;
 use App\Http\Controllers\Api\V1\JornadaRutaController;
@@ -24,6 +25,12 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
 
     Route::middleware(['auth:sanctum', 'empresa.activa'])->group(function () {
         Route::get('perfil', [AuthController::class, 'perfil'])->name('perfil');
+
+        // El superadministrador no pertenece a ninguna purificadora: elige
+        // en cuál trabaja mandando su id en la cabecera X-Empresa.
+        Route::middleware('rol:superadmin')
+            ->get('empresas', [EmpresaController::class, 'index'])
+            ->name('empresas.index');
         Route::post('logout', [AuthController::class, 'logout'])->name('logout');
 
         /*

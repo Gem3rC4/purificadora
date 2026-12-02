@@ -34,15 +34,13 @@ class EmpresaScope implements Scope
             return;
         }
 
-        // Sin empresa resoluble: en consola (seeders, tinker, comandos) se
-        // deja pasar; en cualquier otro caso no se devuelve nada, para que un
-        // fallo de autenticación nunca exponga los datos de otra purificadora.
-        // Las pruebas se comportan como producción, si no nunca comprobarían
-        // este aislamiento.
-        if (app()->runningInConsole() && ! app()->runningUnitTests()) {
-            return;
-        }
-
+        // Sin empresa resoluble no se devuelve nada. Antes la consola se
+        // dejaba pasar, pero `queue:work` también corre en consola: un
+        // trabajo en cola habría recorrido los datos de todas las
+        // purificadoras sin que nada lo advirtiera.
+        //
+        // Quien necesite trabajar fuera de una petición declara el contexto
+        // con paraEmpresa() o, para ver todo a propósito, con sinFiltro().
         $builder->whereRaw('1 = 0');
     }
 
@@ -66,6 +64,16 @@ class EmpresaScope implements Scope
         } finally {
             static::$empresaForzada = $anterior;
         }
+    }
+
+    /**
+     * Fija la empresa activa para el resto de la petición. La usa el
+     * superadministrador, que no pertenece a ninguna purificadora y tiene
+     * que decir en cuál está trabajando.
+     */
+    public static function usarEmpresa(?int $empresaId): void
+    {
+        static::$empresaForzada = $empresaId;
     }
 
     /** Ejecuta un bloque viendo los datos de todas las empresas. */

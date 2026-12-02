@@ -3,6 +3,8 @@
 namespace App\Services\Rutas;
 
 use App\Models\CargaJornada;
+use App\Models\Cobro;
+use App\Models\Gasto;
 use App\Models\JornadaRuta;
 use App\Models\Producto;
 use App\Models\Venta;
@@ -114,10 +116,20 @@ class RecalcularJornada
         $jornada->monto_ventas_contado = $this->ventasActivas($jornada)->sum('monto_contado');
         $jornada->monto_ventas_credito = $this->ventasActivas($jornada)->sum('monto_credito');
 
-        $jornada->monto_cobros = $jornada->cobros()->where('estado', 'activo')->sum('monto');
+        // Sin el filtro global y acotando por jornada: el cuadre debe salir
+        // igual lo llame una petición, un comando o un trabajo en cola.
+        $jornada->monto_cobros = Cobro::withoutGlobalScopes()
+            ->where('jornada_ruta_id', $jornada->id)
+            ->whereNull('deleted_at')
+            ->where('estado', 'activo')
+            ->sum('monto');
 
         // Solo los gastos con comprobante se le reconocen al repartidor.
-        $jornada->monto_gastos = $jornada->gastos()->where('con_comprobante', true)->sum('monto');
+        $jornada->monto_gastos = Gasto::withoutGlobalScopes()
+            ->where('jornada_ruta_id', $jornada->id)
+            ->whereNull('deleted_at')
+            ->where('con_comprobante', true)
+            ->sum('monto');
 
         $jornada->monto_debe_entregar = (float) $jornada->monto_ventas_contado
             + (float) $jornada->monto_cobros
