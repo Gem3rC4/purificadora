@@ -28,6 +28,14 @@ const FichaEmpleado = () => import('../paginas/empleados/FichaEmpleado.vue')
 const Reportes = () => import('../paginas/reportes/Reportes.vue')
 const Garrafones = () => import('../paginas/garrafones/Garrafones.vue')
 
+// La app del repartidor: su propia estructura, pensada para el celular.
+const MiRuta = () => import('../paginas/repartidor/MiRuta.vue')
+const RegistrarEntrega = () => import('../paginas/repartidor/RegistrarEntrega.vue')
+const VentaRapida = () => import('../paginas/repartidor/VentaRapida.vue')
+const CobrarEnRuta = () => import('../paginas/repartidor/CobrarEnRuta.vue')
+const CierreEnRuta = () => import('../paginas/repartidor/CierreEnRuta.vue')
+const Pendientes = () => import('../paginas/repartidor/Pendientes.vue')
+
 /** Los módulos que todavía no tienen pantalla, pero sí lugar en el menú. */
 const modulosPendientes = [
     ['configuracion', 'Configuración'],
@@ -185,6 +193,46 @@ const router = createRouter({
             path: '/garrafones',
             name: 'garrafones',
             component: Garrafones,
+        },
+        /*
+         * Todo lo que cuelga de /ruta usa la estructura del celular. El
+         * repartidor entra aquí y no sale.
+         */
+        {
+            path: '/ruta',
+            name: 'mi-ruta',
+            component: MiRuta,
+            meta: { repartidor: true },
+        },
+        {
+            path: '/ruta/entrega/:cliente(\\d+)',
+            name: 'entrega',
+            component: RegistrarEntrega,
+            meta: { repartidor: true },
+        },
+        {
+            path: '/ruta/venta',
+            name: 'venta-rapida',
+            component: VentaRapida,
+            meta: { repartidor: true },
+        },
+        {
+            path: '/ruta/cobrar',
+            name: 'cobrar-en-ruta',
+            component: CobrarEnRuta,
+            meta: { repartidor: true },
+        },
+        {
+            path: '/ruta/cierre',
+            name: 'cierre-en-ruta',
+            component: CierreEnRuta,
+            meta: { repartidor: true },
+        },
+        {
+            path: '/ruta/pendientes',
+            name: 'pendientes',
+            component: Pendientes,
+            meta: { repartidor: true },
         },
         {
             path: '/:pathMatch(.*)*',

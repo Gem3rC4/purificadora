@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia'
 import { api, ponerToken } from '../lib/api'
+import { cuantoFaltaPorEnviar, olvidarTodo } from '../lib/baseLocal'
 
 const CLAVE_TOKEN = 'aguagestion.token'
 
@@ -61,6 +62,15 @@ export const usarSesion = defineStore('sesion', {
             }
         },
 
+        /**
+         * Cerrar sesión borra el día guardado en el celular, así que
+         * primero se avisa si quedó algo sin mandar: serían entregas
+         * perdidas.
+         */
+        async faltaPorEnviar() {
+            return cuantoFaltaPorEnviar()
+        },
+
         async salir() {
             try {
                 await api.post('/logout')
@@ -68,6 +78,7 @@ export const usarSesion = defineStore('sesion', {
                 // Si el token ya no sirve, igual se cierra del lado del navegador.
             }
 
+            await olvidarTodo()
             this.olvidar()
         },
 

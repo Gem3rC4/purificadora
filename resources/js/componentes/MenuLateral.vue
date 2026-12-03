@@ -1,5 +1,6 @@
 <script setup>
 import { computed } from 'vue'
+import { useRouter } from 'vue-router'
 import { usarSesion } from '../almacenes/sesion'
 import { iniciales } from '../lib/formato'
 import Gota from './Gota.vue'
@@ -12,6 +13,7 @@ defineProps({
 const emit = defineEmits(['cerrar'])
 
 const sesion = usarSesion()
+const router = useRouter()
 
 const SECCIONES = [
     { ruta: '/', nombre: 'Inicio', icono: 'casa', roles: ['admin', 'superadmin', 'operador'] },
@@ -31,6 +33,23 @@ const SECCIONES = [
 const secciones = computed(() =>
     SECCIONES.filter((seccion) => !seccion.roles || seccion.roles.includes(sesion.usuario?.rol)),
 )
+
+async function cerrarSesion() {
+    const faltan = await sesion.faltaPorEnviar()
+
+    if (faltan > 0) {
+        const seguro = window.confirm(
+            `Quedan ${faltan} registros sin mandar a la planta. Si cierra sesión se pierden. ¿Salir de todos modos?`,
+        )
+
+        if (! seguro) {
+            return
+        }
+    }
+
+    await sesion.salir()
+    router.push('/entrar')
+}
 
 const etiquetaDelRol = computed(() => ({
     superadmin: 'Administrador del sistema',
@@ -94,7 +113,7 @@ const etiquetaDelRol = computed(() => ({
                     title="Cerrar sesión"
                     aria-label="Cerrar sesión"
                     class="rounded-lg p-2 text-marca-200 transition hover:bg-agua-800 hover:text-white"
-                    @click="sesion.salir().then(() => $router.push('/entrar'))"
+                    @click="cerrarSesion"
                 >
                     <Icono nombre="salir" />
                 </button>

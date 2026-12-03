@@ -30,11 +30,15 @@ class ClienteController extends Controller
             'con_saldo' => ['nullable', 'boolean'],
             'con_garrafones' => ['nullable', 'boolean'],
             'incluir_inactivos' => ['nullable', 'boolean'],
+            'con_precios' => ['nullable', 'boolean'],
             'por_pagina' => ['nullable', 'integer', 'min:1', 'max:200'],
         ]);
 
         $clientes = Cliente::query()
             ->with('ruta')
+            // La app del repartidor se los lleva al celular: sin ellos
+            // cobraría el precio de lista a quien tiene precio pactado.
+            ->when($validado['con_precios'] ?? false, fn ($q) => $q->with('precios.producto'))
             ->when(
                 filled($validado['buscar'] ?? null),
                 fn ($query) => $query->where(function ($q) use ($validado) {

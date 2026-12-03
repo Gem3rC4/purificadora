@@ -23,7 +23,7 @@ async function entrar() {
         const usuario = await sesion.entrar(email.value, password.value)
 
         // El repartidor no tiene nada que hacer en la pantalla de inicio.
-        const destino = usuario.rol === 'repartidor' ? '/rutas' : (route.query.volver ?? '/')
+        const destino = usuario.rol === 'repartidor' ? '/ruta' : (route.query.volver ?? '/')
 
         await router.push(destino)
     } catch (e) {

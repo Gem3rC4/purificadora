@@ -171,6 +171,7 @@ class PurificadoraDemoSeeder extends Seeder
             }
 
             $rutaCentro = Ruta::where('nombre', 'Ruta 1 · Cuilapa centro')->first();
+            $rutaBarberena = Ruta::where('nombre', 'Ruta 2 · Barberena')->first();
             $rutaAldeas = Ruta::where('nombre', 'Ruta 3 · Aldeas')->first();
 
             // --- Clientes ---
@@ -180,16 +181,29 @@ class PurificadoraDemoSeeder extends Seeder
                 ['nombre' => 'Familia Morales', 'tipo' => 'casa', 'direccion' => 'Col. Los Pinos', 'credito' => false, 'ruta' => $rutaCentro],
                 ['nombre' => 'Taller El Amigo', 'tipo' => 'empresa', 'direccion' => 'Salida a Barberena', 'credito' => true, 'ruta' => $rutaCentro],
                 ['nombre' => 'Tienda La Esperanza', 'tipo' => 'tienda', 'direccion' => 'Aldea El Molino', 'credito' => true, 'ruta' => $rutaAldeas],
+
+                // Los de la Ruta 2, que son los del boceto del cuadre.
+                ['nombre' => 'Abarrotería El Sol', 'tipo' => 'tienda', 'direccion' => 'Barberena centro', 'credito' => true, 'ruta' => $rutaBarberena],
+                ['nombre' => 'Restaurante La Cabaña', 'tipo' => 'empresa', 'direccion' => 'Carretera a Cuilapa', 'credito' => true, 'ruta' => $rutaBarberena],
+                ['nombre' => 'Familia Castillo', 'tipo' => 'casa', 'direccion' => 'Col. El Rosario', 'credito' => false, 'ruta' => $rutaBarberena],
+                ['nombre' => 'Farmacia Santa Rosa', 'tipo' => 'empresa', 'direccion' => 'Frente al parque', 'credito' => true, 'ruta' => $rutaBarberena],
+                ['nombre' => 'Comedor Doña Mari', 'tipo' => 'tienda', 'direccion' => 'Mercado municipal', 'credito' => false, 'ruta' => $rutaBarberena],
             ];
 
+            $ordenPorRuta = [];
+
             foreach ($clientes as $datos) {
+                $rutaId = $datos['ruta']?->id;
+                $ordenPorRuta[$rutaId] = ($ordenPorRuta[$rutaId] ?? 0) + 1;
+
                 $cliente = Cliente::firstOrCreate(
                     ['empresa_id' => $empresa->id, 'nombre' => $datos['nombre']],
                     [
                         'tipo' => $datos['tipo'],
                         'direccion' => $datos['direccion'],
-                        'municipio' => 'Cuilapa',
-                        'ruta_id' => $datos['ruta']?->id,
+                        'municipio' => $datos['ruta']?->id === ($rutaBarberena?->id) ? 'Barberena' : 'Cuilapa',
+                        'ruta_id' => $rutaId,
+                        'orden_en_ruta' => $ordenPorRuta[$rutaId],
                         'permite_credito' => $datos['credito'],
                         'limite_credito' => $datos['credito'] ? 1500.00 : 0,
                         'dias_credito' => $datos['credito'] ? 15 : 0,
@@ -197,7 +211,7 @@ class PurificadoraDemoSeeder extends Seeder
                 );
 
                 // Las tiendas compran por volumen y pagan menos por garrafón.
-                if ($datos['tipo'] === 'tienda') {
+                if (in_array($datos['tipo'], ['tienda', 'empresa'], true)) {
                     PrecioCliente::firstOrCreate(
                         ['cliente_id' => $cliente->id, 'producto_id' => $garrafon->id],
                         ['empresa_id' => $empresa->id, 'precio' => 13.00],
