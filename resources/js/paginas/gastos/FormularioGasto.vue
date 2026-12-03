@@ -2,7 +2,7 @@
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { api, erroresDeValidacion, mensajeDeError } from '../../lib/api'
-import { quetzales } from '../../lib/formato'
+import { hoy, quetzales } from '../../lib/formato'
 import EncabezadoPagina from '../../componentes/EncabezadoPagina.vue'
 import Campo from '../../componentes/Campo.vue'
 import Estado from '../../componentes/Estado.vue'
@@ -29,7 +29,7 @@ const formulario = reactive({
     categoria_gasto_id: '',
     descripcion: '',
     monto: '',
-    fecha: new Date().toISOString().slice(0, 10),
+    fecha: hoy(),
     jornada_ruta_id: '',
     empleado_id: '',
     vehiculo_id: '',

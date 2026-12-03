@@ -1,7 +1,7 @@
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue'
 import { api, mensajeDeError } from '../../lib/api'
-import { horaCorta, quetzales } from '../../lib/formato'
+import { hoy, horaCorta, quetzales } from '../../lib/formato'
 import EncabezadoPagina from '../../componentes/EncabezadoPagina.vue'
 import Estado from '../../componentes/Estado.vue'
 import Paginacion from '../../componentes/Paginacion.vue'
@@ -13,9 +13,8 @@ const total = ref(0)
 const cargando = ref(true)
 const error = ref('')
 
-const hoy = new Date().toISOString().slice(0, 10)
-const desde = ref(hoy)
-const hasta = ref(hoy)
+const desde = ref(hoy())
+const hasta = ref(hoy())
 const canal = ref('')
 const formaPago = ref('')
 const incluirAnuladas = ref(false)

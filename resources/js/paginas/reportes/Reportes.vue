@@ -1,7 +1,7 @@
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue'
 import { api, mensajeDeError } from '../../lib/api'
-import { numero, quetzales } from '../../lib/formato'
+import { comoFecha, numero, quetzales } from '../../lib/formato'
 import EncabezadoPagina from '../../componentes/EncabezadoPagina.vue'
 import Estado from '../../componentes/Estado.vue'
 import GraficaBarras from '../../componentes/GraficaBarras.vue'
@@ -9,8 +9,8 @@ import GraficaBarras from '../../componentes/GraficaBarras.vue'
 const hoy = new Date()
 const primeroDelMes = new Date(hoy.getFullYear(), hoy.getMonth(), 1)
 
-const desde = ref(primeroDelMes.toISOString().slice(0, 10))
-const hasta = ref(hoy.toISOString().slice(0, 10))
+const desde = ref(comoFecha(primeroDelMes))
+const hasta = ref(comoFecha(hoy))
 const agrupar = ref('dia')
 
 const ventas = ref(null)
@@ -38,8 +38,8 @@ const ATAJOS = [
 ]
 
 function aplicarAtajo(atajo) {
-    desde.value = atajo.desde().toISOString().slice(0, 10)
-    hasta.value = atajo.hasta().toISOString().slice(0, 10)
+    desde.value = comoFecha(atajo.desde())
+    hasta.value = comoFecha(atajo.hasta())
 }
 
 async function cargar() {

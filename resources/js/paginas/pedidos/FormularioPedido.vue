@@ -2,7 +2,7 @@
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { api, erroresDeValidacion, mensajeDeError } from '../../lib/api'
-import { quetzales } from '../../lib/formato'
+import { hoy, quetzales } from '../../lib/formato'
 import EncabezadoPagina from '../../componentes/EncabezadoPagina.vue'
 import BuscadorCliente from '../../componentes/BuscadorCliente.vue'
 import Campo from '../../componentes/Campo.vue'
@@ -19,7 +19,7 @@ const error = ref('')
 const errores = ref({})
 
 const cantidades = reactive({})
-const fechaEntrega = ref(new Date().toISOString().slice(0, 10))
+const fechaEntrega = ref(hoy())
 const origen = ref('whatsapp')
 const formaPago = ref('contado')
 const rutaId = ref('')

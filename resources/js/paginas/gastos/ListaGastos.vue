@@ -2,7 +2,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { api, mensajeDeError } from '../../lib/api'
 import { usarSesion } from '../../almacenes/sesion'
-import { quetzales } from '../../lib/formato'
+import { comoFecha, hoy, quetzales } from '../../lib/formato'
 import EncabezadoPagina from '../../componentes/EncabezadoPagina.vue'
 import Estado from '../../componentes/Estado.vue'
 import Paginacion from '../../componentes/Paginacion.vue'
@@ -17,11 +17,11 @@ const total = ref(0)
 const cargando = ref(true)
 const error = ref('')
 
-const hoy = new Date()
-const primeroDelMes = new Date(hoy.getFullYear(), hoy.getMonth(), 1).toISOString().slice(0, 10)
+const ahora = new Date()
+const primeroDelMes = comoFecha(new Date(ahora.getFullYear(), ahora.getMonth(), 1))
 
 const desde = ref(primeroDelMes)
-const hasta = ref(hoy.toISOString().slice(0, 10))
+const hasta = ref(hoy())
 const categoriaId = ref('')
 const soloDeRuta = ref(false)
 

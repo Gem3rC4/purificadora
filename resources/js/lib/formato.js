@@ -19,6 +19,33 @@ export function numero(valor) {
     return Number(valor ?? 0).toLocaleString(LOCALE)
 }
 
+/**
+ * La fecha de un día en «AAAA-MM-DD», leyendo el reloj local.
+ *
+ * No se usa toISOString() porque convierte a UTC antes de recortar: en
+ * Guatemala, a partir de las seis de la tarde devolvía el día siguiente
+ * y los listados se filtraban por mañana.
+ */
+export function comoFecha(fecha = new Date()) {
+    const mes = String(fecha.getMonth() + 1).padStart(2, '0')
+    const dia = String(fecha.getDate()).padStart(2, '0')
+
+    return `${fecha.getFullYear()}-${mes}-${dia}`
+}
+
+/** Hoy, en «AAAA-MM-DD». */
+export function hoy() {
+    return comoFecha()
+}
+
+/** Hace N días, en «AAAA-MM-DD». */
+export function haceDias(dias) {
+    const fecha = new Date()
+    fecha.setDate(fecha.getDate() - dias)
+
+    return comoFecha(fecha)
+}
+
 /** Lunes, 23 de noviembre de 2026 */
 export function fechaLarga(fecha) {
     const texto = new Date(`${fecha}T12:00:00`).toLocaleDateString(LOCALE, {

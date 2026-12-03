@@ -2,6 +2,7 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { api, erroresDeValidacion, mensajeDeError } from '../../lib/api'
+import { hoy } from '../../lib/formato'
 import EncabezadoPagina from '../../componentes/EncabezadoPagina.vue'
 import Campo from '../../componentes/Campo.vue'
 import Estado from '../../componentes/Estado.vue'
@@ -26,7 +27,7 @@ const formulario = reactive({
     dpi: '',
     telefono: '',
     direccion: '',
-    fecha_ingreso: new Date().toISOString().slice(0, 10),
+    fecha_ingreso: hoy(),
     fecha_baja: '',
     salario_base: '',
     comision_por_garrafon: '',

@@ -35,12 +35,21 @@ async function cargarProductos() {
         })
         productos.value = data.data
 
-        // Los precios pactados cambian con el cliente: se reaplican.
+        // Los precios pactados cambian con el cliente: se reaplican. El
+        // precio de lista también, porque si no la pantalla compararía
+        // contra el del cliente anterior y anunciaría un descuento que
+        // nadie dio.
         for (const linea of lineas) {
             const producto = productos.value.find((p) => p.id === linea.producto_id)
 
-            if (producto && !linea.precioTocado) {
-                linea.precio = precioDe(producto)
+            if (! producto) {
+                continue
+            }
+
+            linea.precioLista = precioDe(producto)
+
+            if (! linea.precioTocado) {
+                linea.precio = linea.precioLista
             }
         }
     } catch (e) {

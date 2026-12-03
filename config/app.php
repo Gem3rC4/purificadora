@@ -60,12 +60,16 @@ return [
     |--------------------------------------------------------------------------
     |
     | Here you may specify the default timezone for your application, which
-    | will be used by the PHP date and date-time functions. The timezone
-    | is set to "UTC" by default as it is suitable for most use cases.
+    | will be used by the PHP date and date-time functions.
+    |
+    | Va en la hora de Guatemala, no en UTC: con UTC, a partir de las seis
+    | de la tarde el sistema daba por empezado el día siguiente, y una
+    | purificadora que cierra a las siete perdía la última hora de cada
+    | día (el inicio se ponía en cero y las rutas abiertas desaparecían).
     |
     */
 
-    'timezone' => 'UTC',
+    'timezone' => env('APP_TIMEZONE', 'America/Guatemala'),
 
     /*
     |--------------------------------------------------------------------------

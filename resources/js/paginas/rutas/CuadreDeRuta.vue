@@ -23,6 +23,7 @@ const errorAlGuardar = ref('')
 const regreso = reactive({})
 const conteo = reactive({})
 const notaCierre = ref('')
+const recontando = ref(false)
 const motivoReapertura = ref('')
 const pidiendoReapertura = ref(false)
 
@@ -68,6 +69,14 @@ const faltanteEnPantalla = computed(() => {
 })
 
 const faltante = computed(() => Number(jornada.value?.dinero.faltante ?? 0))
+
+/**
+ * El número que se enseña: el del servidor cuando el conteo guardado es
+ * el bueno, y el de la pantalla mientras alguien está recontando.
+ */
+const faltanteVisible = computed(() =>
+    enRuta.value || recontando.value ? faltanteEnPantalla.value : faltante.value,
+)
 const cuadra = computed(() => Math.abs(faltante.value) < 0.01)
 
 const situacion = computed(() => {
@@ -151,10 +160,21 @@ async function reabrir() {
     }
 }
 
-/** Volver a contar: se borra el conteo en pantalla y se vuelve a escribir. */
+/** Se vacían las casillas y se habilita guardar el nuevo conteo. */
 function volverAContar() {
     for (const valor of DENOMINACIONES) {
         conteo[valor] = ''
+    }
+
+    recontando.value = true
+    errorAlGuardar.value = ''
+}
+
+async function guardarElRecuento() {
+    await registrarRegreso()
+
+    if (! errorAlGuardar.value) {
+        recontando.value = false
     }
 }
 
@@ -303,14 +323,12 @@ onMounted(cargar)
                         <p
                             v-if="!enRuta || totalContado > 0"
                             class="mt-3 flex items-center justify-between gap-3 rounded-lg px-3 py-3 font-semibold"
-                            :class="Math.abs(enCuadre || cerrada ? faltante : faltanteEnPantalla) < 0.01
+                            :class="Math.abs(faltanteVisible) < 0.01
                                 ? 'bg-emerald-50 text-emerald-800'
                                 : 'bg-amber-50 text-amber-800'"
                         >
-                            <span>{{ (enCuadre || cerrada ? faltante : faltanteEnPantalla) < 0 ? 'Sobrante' : 'Faltante' }}</span>
-                            <span class="cifras text-xl">
-                                {{ quetzales(Math.abs(enCuadre || cerrada ? faltante : faltanteEnPantalla)) }}
-                            </span>
+                            <span>{{ faltanteVisible < 0 ? 'Sobrante' : 'Faltante' }}</span>
+                            <span class="cifras text-xl">{{ quetzales(Math.abs(faltanteVisible)) }}</span>
                         </p>
                     </section>
                 </div>
@@ -375,7 +393,29 @@ onMounted(cargar)
                             {{ errorAlGuardar }}
                         </p>
 
-                        <div class="mt-5 flex flex-wrap gap-3">
+                        <!-- Mientras se recuenta, lo único que toca es guardar. -->
+                        <div v-if="recontando" class="mt-5 flex flex-wrap items-center gap-3">
+                            <button
+                                type="button"
+                                :disabled="guardando"
+                                class="rounded-xl bg-marca-600 px-6 py-3 font-semibold text-white transition hover:bg-marca-700 disabled:opacity-60"
+                                @click="guardarElRecuento"
+                            >
+                                {{ guardando ? 'Guardando…' : 'Guardar el nuevo conteo' }}
+                            </button>
+                            <button
+                                type="button"
+                                class="rounded-xl border border-slate-200 px-6 py-3 font-semibold text-agua-900 transition hover:border-slate-300"
+                                @click="cargar(); recontando = false"
+                            >
+                                Dejarlo como estaba
+                            </button>
+                            <p class="w-full text-sm text-slate-500">
+                                Teclee de nuevo los billetes: el faltante se va calculando arriba.
+                            </p>
+                        </div>
+
+                        <div v-else class="mt-5 flex flex-wrap gap-3">
                             <template v-if="faltante > 0">
                                 <button
                                     type="button"

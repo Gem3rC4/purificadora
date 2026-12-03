@@ -2,7 +2,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { api, mensajeDeError } from '../../lib/api'
 import { usarSesion } from '../../almacenes/sesion'
-import { horaCorta, quetzales } from '../../lib/formato'
+import { hoy, horaCorta, quetzales } from '../../lib/formato'
 import EncabezadoPagina from '../../componentes/EncabezadoPagina.vue'
 import Estado from '../../componentes/Estado.vue'
 
@@ -11,7 +11,7 @@ const sesion = usarSesion()
 const jornadas = ref([])
 const cargando = ref(true)
 const error = ref('')
-const fecha = ref(new Date().toISOString().slice(0, 10))
+const fecha = ref(hoy())
 
 const ESTADOS = {
     cargada: { texto: 'Cargada', clase: 'bg-slate-100 text-slate-700' },
@@ -64,7 +64,7 @@ const totalPorEntregar = computed(() =>
         .reduce((suma, j) => suma + Number(j.dinero.debe_entregar), 0),
 )
 
-const esHoy = computed(() => fecha.value === new Date().toISOString().slice(0, 10))
+const esHoy = computed(() => fecha.value === hoy())
 
 onMounted(cargar)
 </script>

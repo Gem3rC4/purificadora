@@ -3,7 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { api, mensajeDeError } from '../../lib/api'
 import { usarSesion } from '../../almacenes/sesion'
-import { quetzales } from '../../lib/formato'
+import { haceDias, hoy, quetzales } from '../../lib/formato'
 import EncabezadoPagina from '../../componentes/EncabezadoPagina.vue'
 import Estado from '../../componentes/Estado.vue'
 
@@ -42,15 +42,12 @@ async function cargar() {
 }
 
 async function cargarJornadas() {
-    const hace30 = new Date()
-    hace30.setDate(hace30.getDate() - 30)
-
     try {
         const { data } = await api.get('/jornadas', {
             params: {
                 repartidor_id: route.params.id,
-                desde: hace30.toISOString().slice(0, 10),
-                hasta: new Date().toISOString().slice(0, 10),
+                desde: haceDias(30),
+                hasta: hoy(),
             },
         })
 
