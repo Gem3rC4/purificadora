@@ -186,7 +186,7 @@ onMounted(() => {
                 texto-cargando="Cargando pedidos…"
                 @reintentar="cargar"
             >
-                <div class="-mx-5 overflow-x-auto px-5">
+                <div class="relative -mx-5 overflow-x-auto px-5">
                     <table class="w-full min-w-[780px] text-sm">
                         <thead>
                             <tr class="border-b border-slate-200 text-left text-slate-500">

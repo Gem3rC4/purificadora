@@ -324,7 +324,7 @@ onMounted(cargar)
                     </section>
 
                     <!-- Estado de cuenta -->
-                    <section class="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200/70 lg:col-span-2">
+                    <section class="min-w-0 rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200/70 lg:col-span-2">
                         <header class="mb-4 flex items-baseline justify-between gap-3">
                             <h2 class="text-lg font-semibold text-agua-950">Estado de cuenta</h2>
                             <p class="text-sm text-slate-500">{{ cuenta.meta.total }} movimientos</p>
@@ -334,7 +334,7 @@ onMounted(cargar)
                             Este cliente nunca ha comprado al crédito.
                         </p>
 
-                        <div v-else class="-mx-5 overflow-x-auto px-5">
+                        <div v-else class="relative -mx-5 overflow-x-auto px-5">
                             <table class="w-full min-w-[560px] text-sm">
                                 <thead>
                                     <tr class="border-b border-slate-200 text-left text-slate-500">
@@ -371,7 +371,7 @@ onMounted(cargar)
                     </section>
 
                     <!-- Historial de envases -->
-                    <section class="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200/70 lg:col-span-3">
+                    <section class="min-w-0 rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200/70 lg:col-span-3">
                         <header class="mb-4 flex flex-wrap items-baseline justify-between gap-3">
                             <h2 class="text-lg font-semibold text-agua-950">Garrafones</h2>
                             <p class="text-sm text-slate-500">
@@ -383,7 +383,7 @@ onMounted(cargar)
                             Nunca se le ha prestado un garrafón.
                         </p>
 
-                        <div v-else class="-mx-5 overflow-x-auto px-5">
+                        <div v-else class="relative -mx-5 overflow-x-auto px-5">
                             <table class="w-full min-w-[520px] text-sm">
                                 <thead>
                                     <tr class="border-b border-slate-200 text-left text-slate-500">

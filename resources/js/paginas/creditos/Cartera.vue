@@ -125,7 +125,7 @@ onMounted(() => cargar())
                         Nadie con pagos atrasados. Buena señal.
                     </p>
 
-                    <div v-else class="-mx-5 overflow-x-auto px-5">
+                    <div v-else class="relative -mx-5 overflow-x-auto px-5">
                         <table class="w-full min-w-[680px] text-sm">
                             <thead>
                                 <tr class="border-b border-slate-200 text-left text-slate-500">

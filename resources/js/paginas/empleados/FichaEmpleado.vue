@@ -143,7 +143,7 @@ onMounted(cargar)
                         </dl>
                     </section>
 
-                    <div class="flex flex-col gap-6 lg:col-span-2">
+                    <div class="flex min-w-0 flex-col gap-6 lg:col-span-2">
                         <section class="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200/70">
                             <h2 class="mb-4 text-lg font-semibold text-agua-950">Por descontar</h2>
 
@@ -195,7 +195,7 @@ onMounted(cargar)
                                     </div>
                                 </dl>
 
-                                <div class="-mx-5 overflow-x-auto px-5">
+                                <div class="relative -mx-5 overflow-x-auto px-5">
                                     <table class="w-full min-w-[480px] text-sm">
                                         <thead>
                                             <tr class="border-b border-slate-200 text-left text-slate-500">

@@ -119,7 +119,7 @@ onMounted(cargar)
                     En pantalla: <span class="cifras font-semibold text-agua-950">{{ quetzales(sumaDelPeriodo) }}</span>
                 </p>
 
-                <div class="-mx-5 overflow-x-auto px-5">
+                <div class="relative -mx-5 overflow-x-auto px-5">
                     <table class="w-full min-w-[720px] text-sm">
                         <thead>
                             <tr class="border-b border-slate-200 text-left text-slate-500">

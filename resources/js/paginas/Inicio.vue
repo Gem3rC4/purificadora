@@ -331,8 +331,12 @@ function resumenDeCaja(ruta) {
             </section>
 
             <div class="grid gap-6 xl:grid-cols-3">
-                <!-- Rutas de hoy -->
-                <section class="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200/70 xl:col-span-2">
+                <!--
+                    Rutas de hoy. «min-w-0» hace falta: sin él la tabla ancha
+                    de adentro estira la columna de la rejilla y en el celular
+                    se sale la pantalla entera en vez de desplazarse sola.
+                -->
+                <section class="min-w-0 rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200/70 xl:col-span-2">
                     <header class="mb-4 flex items-center justify-between gap-3">
                         <h2 class="text-lg font-semibold text-agua-950">Rutas de hoy y cuadre de caja</h2>
                         <RouterLink to="/rutas" class="text-sm font-medium text-marca-600 hover:text-marca-700">
@@ -344,7 +348,7 @@ function resumenDeCaja(ruta) {
                         Todavía no ha salido ninguna ruta hoy.
                     </p>
 
-                    <div v-else class="-mx-5 overflow-x-auto px-5">
+                    <div v-else class="relative -mx-5 overflow-x-auto px-5">
                         <table class="w-full min-w-[640px] text-sm">
                             <thead>
                                 <tr class="border-b border-slate-200 text-left text-slate-500">

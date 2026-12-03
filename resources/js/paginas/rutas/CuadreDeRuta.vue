@@ -769,7 +769,7 @@ onMounted(cargar)
                         Todavía no hay entregas registradas.
                     </p>
 
-                    <div v-else class="-mx-5 overflow-x-auto px-5">
+                    <div v-else class="relative -mx-5 overflow-x-auto px-5">
                         <table class="w-full min-w-[640px] text-sm">
                             <thead>
                                 <tr class="border-b border-slate-200 text-left text-slate-500">

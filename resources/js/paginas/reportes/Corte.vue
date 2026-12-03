@@ -186,7 +186,7 @@ onMounted(() => {
                     <h3 class="mb-3 text-sm font-semibold tracking-wide text-slate-500 uppercase">
                         La caja
                     </h3>
-                    <dl class="grid gap-x-8 gap-y-2 sm:grid-cols-2">
+                    <dl class="flex flex-col gap-2 sm:w-2/3">
                         <div class="flex justify-between border-b border-dotted border-slate-200 py-1.5">
                             <dt class="text-slate-600">Entró de ventas al contado</dt>
                             <dd class="cifras font-semibold text-agua-950">{{ quetzales(corte.dinero.entro_de_contado) }}</dd>
@@ -195,7 +195,7 @@ onMounted(() => {
                             <dt class="text-slate-600">Entró de cobros de crédito</dt>
                             <dd class="cifras font-semibold text-agua-950">{{ quetzales(corte.dinero.entro_de_cobros) }}</dd>
                         </div>
-                        <div class="flex justify-between border-b border-dotted border-slate-200 py-1.5">
+                        <div class="flex justify-between border-b border-slate-300 py-1.5">
                             <dt class="font-medium text-agua-900">Entró en total</dt>
                             <dd class="cifras font-bold text-agua-950">{{ quetzales(corte.dinero.entro_en_total) }}</dd>
                         </div>
@@ -203,7 +203,7 @@ onMounted(() => {
                             <dt class="text-slate-600">Salió en gastos</dt>
                             <dd class="cifras font-semibold text-red-700">−{{ quetzales(corte.dinero.salio_en_gastos) }}</dd>
                         </div>
-                        <div class="flex justify-between border-t-2 border-agua-950 py-2 sm:col-span-2">
+                        <div class="flex justify-between border-t-2 border-agua-950 py-2">
                             <dt class="font-bold text-agua-950">Quedó en caja</dt>
                             <dd class="cifras text-lg font-bold text-agua-950">{{ quetzales(corte.dinero.quedo_en_caja) }}</dd>
                         </div>
@@ -245,7 +245,8 @@ onMounted(() => {
                     <div class="grid gap-6 sm:grid-cols-2">
                         <div v-if="corte.ventas.por_producto.length">
                             <h4 class="mb-2 text-sm font-semibold text-agua-950">Por producto</h4>
-                            <table class="w-full text-sm">
+                            <div class="-mx-1 overflow-x-auto px-1 print:overflow-visible">
+                            <table class="w-full min-w-[300px] text-sm print:min-w-0">
                                 <thead>
                                     <tr class="border-b border-slate-200 text-left text-xs text-slate-500 uppercase">
                                         <th class="pb-2 font-semibold">Producto</th>
@@ -261,11 +262,13 @@ onMounted(() => {
                                     </tr>
                                 </tbody>
                             </table>
+                            </div>
                         </div>
 
                         <div v-if="corte.ventas.por_ruta.length">
                             <h4 class="mb-2 text-sm font-semibold text-agua-950">Por ruta</h4>
-                            <table class="w-full text-sm">
+                            <div class="-mx-1 overflow-x-auto px-1 print:overflow-visible">
+                            <table class="w-full min-w-[300px] text-sm print:min-w-0">
                                 <thead>
                                     <tr class="border-b border-slate-200 text-left text-xs text-slate-500 uppercase">
                                         <th class="pb-2 font-semibold">Ruta</th>
@@ -281,6 +284,7 @@ onMounted(() => {
                                     </tr>
                                 </tbody>
                             </table>
+                            </div>
                         </div>
                     </div>
                 </section>
@@ -313,42 +317,49 @@ onMounted(() => {
                         No se registró ningún gasto en este periodo.
                     </p>
 
-                    <table v-else class="w-full text-sm">
+                    <!--
+                        En el celular cinco columnas no caben: sin esto la
+                        tabla empujaba la hoja entera y cortaba los montos.
+                        Al imprimir no hace falta, que ahí sobra el ancho.
+                    -->
+                    <div v-else class="-mx-1 overflow-x-auto px-1 print:overflow-visible">
+                    <table class="w-full min-w-[620px] text-sm print:min-w-0">
                         <thead>
                             <tr class="border-b border-slate-200 text-left text-xs text-slate-500 uppercase">
-                                <th class="pb-2 font-semibold">Fecha</th>
-                                <th class="pb-2 font-semibold">Descripción</th>
-                                <th class="pb-2 font-semibold">Categoría</th>
-                                <th class="pb-2 font-semibold">Comprobante</th>
+                                <th class="pb-2 pr-4 font-semibold">Fecha</th>
+                                <th class="pb-2 pr-4 font-semibold">Descripción</th>
+                                <th class="pb-2 pr-4 font-semibold">Categoría</th>
+                                <th class="pb-2 pr-4 font-semibold">Comprobante</th>
                                 <th class="pb-2 text-right font-semibold">Monto</th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-slate-100">
                             <tr v-for="gasto in corte.gastos.detalle" :key="gasto.id">
-                                <td class="py-1.5 whitespace-nowrap text-slate-600">
+                                <td class="py-1.5 pr-4 align-top whitespace-nowrap text-slate-600">
                                     {{ new Date(`${gasto.fecha.slice(0, 10)}T12:00`).toLocaleDateString('es-GT') }}
                                 </td>
-                                <td class="py-1.5 text-agua-900">
+                                <td class="py-1.5 pr-4 align-top text-agua-900">
                                     {{ gasto.descripcion }}
                                     <span v-if="gasto.proveedor" class="text-slate-500">· {{ gasto.proveedor }}</span>
                                 </td>
-                                <td class="py-1.5 text-slate-600">{{ gasto.categoria?.nombre ?? 'Sin categoría' }}</td>
-                                <td class="py-1.5 text-slate-600">
+                                <td class="py-1.5 pr-4 align-top text-slate-600">{{ gasto.categoria?.nombre ?? 'Sin categoría' }}</td>
+                                <td class="py-1.5 pr-4 align-top text-slate-600">
                                     <template v-if="gasto.con_comprobante">
                                         {{ gasto.numero_comprobante || 'Sí' }}
                                     </template>
                                     <span v-else class="text-amber-700">Sin comprobante</span>
                                 </td>
-                                <td class="cifras py-1.5 text-right font-medium text-agua-950">{{ quetzales(gasto.monto) }}</td>
+                                <td class="cifras py-1.5 align-top text-right font-medium text-agua-950">{{ quetzales(gasto.monto) }}</td>
                             </tr>
                         </tbody>
                         <tfoot>
                             <tr class="border-t-2 border-agua-950">
-                                <td class="py-2 font-bold text-agua-950" colspan="4">Total gastado</td>
+                                <td class="py-2 pr-4 font-bold text-agua-950" colspan="4">Total gastado</td>
                                 <td class="cifras py-2 text-right font-bold text-agua-950">{{ quetzales(corte.gastos.total) }}</td>
                             </tr>
                         </tfoot>
                     </table>
+                    </div>
                 </section>
 
                 <!-- Cómo quedó el negocio -->

@@ -83,8 +83,14 @@ onMounted(cargar)
                             {{ grupo.titulo }}
                         </h2>
 
-                        <div class="overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70">
-                            <table class="w-full text-left text-sm">
+                        <!--
+                            La tabla no cabe en el celular; se desplaza
+                            dentro de su tarjeta. «relative» es necesario:
+                            sin él el rótulo oculto de la columna «Editar»
+                            se sale del recorte y estira la página entera.
+                        -->
+                        <div class="relative overflow-x-auto rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70">
+                            <table class="w-full min-w-[620px] text-left text-sm">
                                 <thead class="bg-slate-50 text-xs tracking-wide text-slate-500 uppercase">
                                     <tr>
                                         <th class="px-4 py-3 font-semibold">Producto</th>

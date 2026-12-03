@@ -331,8 +331,9 @@ onMounted(cargar)
                     </form>
                 </section>
 
-                <section class="overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70">
-                    <table class="w-full text-left text-sm">
+                <section class="relative overflow-x-auto rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70">
+                    <!-- En el celular las cuatro columnas no caben de otro modo. -->
+                    <table class="w-full min-w-[480px] text-left text-sm">
                         <thead class="bg-slate-50 text-xs tracking-wide text-slate-500 uppercase">
                             <tr>
                                 <th class="px-4 py-3 font-semibold">Producto</th>
