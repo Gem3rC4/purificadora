@@ -181,6 +181,10 @@ class PurificadoraDemoSeeder extends Seeder
                 ['nombre' => 'Familia Morales', 'tipo' => 'casa', 'direccion' => 'Col. Los Pinos', 'credito' => false, 'ruta' => $rutaCentro],
                 ['nombre' => 'Taller El Amigo', 'tipo' => 'empresa', 'direccion' => 'Salida a Barberena', 'credito' => true, 'ruta' => $rutaCentro],
                 ['nombre' => 'Tienda La Esperanza', 'tipo' => 'tienda', 'direccion' => 'Aldea El Molino', 'credito' => true, 'ruta' => $rutaAldeas],
+                ['nombre' => 'Tienda El Progreso', 'tipo' => 'tienda', 'direccion' => 'Aldea Los Cerritos', 'credito' => true, 'ruta' => $rutaAldeas],
+                ['nombre' => 'Familia Pérez', 'tipo' => 'casa', 'direccion' => 'Aldea El Molino, entrada', 'credito' => false, 'ruta' => $rutaAldeas],
+                ['nombre' => 'Escuela de La Peña', 'tipo' => 'institucion', 'direccion' => 'Aldea La Peña', 'credito' => true, 'ruta' => $rutaAldeas],
+                ['nombre' => 'Don Chepe', 'tipo' => 'casa', 'direccion' => 'Aldea Los Cerritos, la tienda azul', 'credito' => false, 'ruta' => $rutaAldeas],
 
                 // Los de la Ruta 2, que son los del boceto del cuadre.
                 ['nombre' => 'Abarrotería El Sol', 'tipo' => 'tienda', 'direccion' => 'Barberena centro', 'credito' => true, 'ruta' => $rutaBarberena],
