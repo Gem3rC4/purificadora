@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import { api, mensajeDeError } from '../lib/api'
-import { baseLocal } from '../lib/baseLocal'
+import { baseLocal, ESTADOS, TIPOS } from '../lib/baseLocal'
 import { usarSincronizacion } from './sincronizacion'
 
 /**
@@ -19,9 +19,14 @@ export const usarRuta = defineStore('ruta', {
         descargadoEn: null,
         cargando: true,
         error: '',
-        // Lo vendido en este celular desde la última descarga, para que
-        // los contadores se muevan aunque no haya señal.
-        vendidoLocal: {},
+        /*
+         * Lo que este celular vendió y la planta todavía no sabe. Se
+         * recalcula leyendo la cola, que vive en IndexedDB: si se
+         * guardara aparte, al cerrar y reabrir la app los contadores
+         * volverían a los del servidor y dirían que el camión va lleno.
+         */
+        vendidoEnCola: { garrafones: 0, entregas: 0 },
+        escuchandoLaCola: false,
     }),
 
     getters: {
@@ -37,7 +42,7 @@ export const usarRuta = defineStore('ruta', {
             const vendidosServidor =
                 state.jornada.garrafones.vendidos_contado + state.jornada.garrafones.vendidos_credito
 
-            return cargados - vendidosServidor - (state.vendidoLocal.garrafones ?? 0)
+            return cargados - vendidosServidor - state.vendidoEnCola.garrafones
         },
 
         garrafonesVendidos: (state) => {
@@ -48,7 +53,7 @@ export const usarRuta = defineStore('ruta', {
             return (
                 state.jornada.garrafones.vendidos_contado +
                 state.jornada.garrafones.vendidos_credito +
-                (state.vendidoLocal.garrafones ?? 0)
+                state.vendidoEnCola.garrafones
             )
         },
 
@@ -69,6 +74,9 @@ export const usarRuta = defineStore('ruta', {
             this.clientes = clientes
             this.productos = productos
             this.descargadoEn = marca?.valor ?? null
+
+            await this.contarLoQueFaltaMandar()
+
             this.cargando = false
 
             return this.jornada
@@ -126,9 +134,6 @@ export const usarRuta = defineStore('ruta', {
                     },
                 )
 
-                // Lo que ya está en la jornada del servidor deja de ser local.
-                this.vendidoLocal = {}
-
                 return this.cargarDeLocal()
             } catch (e) {
                 this.error = mensajeDeError(e, 'No se pudo descargar el día.')
@@ -140,10 +145,66 @@ export const usarRuta = defineStore('ruta', {
 
         /** Al abrir: primero lo del celular, y si hay señal se refresca. */
         async iniciar() {
+            if (! this.escuchandoLaCola) {
+                window.addEventListener('cola-cambio', () => this.contarLoQueFaltaMandar())
+                this.escuchandoLaCola = true
+            }
+
             await this.cargarDeLocal()
 
             if (navigator.onLine) {
                 await this.descargarElDia()
+            }
+        },
+
+        /**
+         * Vuelve a pedir la jornada al servidor. La usa el cierre: su
+         * «debe entregar» tiene que ser el de ahora, no el de la mañana.
+         */
+        async refrescarLaJornada() {
+            if (! navigator.onLine || ! this.jornada) {
+                return this.jornada
+            }
+
+            try {
+                const { data } = await api.get(`/jornadas/${this.jornada.id}`)
+
+                this.jornada = data.data
+                await baseLocal.jornada.put(data.data)
+            } catch {
+                // Se sigue con lo que hay guardado.
+            }
+
+            return this.jornada
+        },
+
+        /**
+         * Suma lo que la cola todavía no ha mandado. Es la única fuente
+         * de lo vendido sin señal: sobrevive a que se cierre la app y no
+         * se pierde si el día se refresca con la cola llena.
+         */
+        async contarLoQueFaltaMandar() {
+            const enCola = await baseLocal.pendientes
+                .where('estado')
+                .anyOf(ESTADOS.PENDIENTE, ESTADOS.ENVIANDO)
+                .toArray()
+
+            const idsGarrafon = this.productos
+                .filter((producto) => producto.tipo === 'garrafon')
+                .map((producto) => producto.id)
+
+            const ventas = enCola.filter((fila) => fila.tipo === TIPOS.VENTA)
+
+            this.vendidoEnCola = {
+                entregas: ventas.length,
+                garrafones: ventas.reduce(
+                    (suma, fila) =>
+                        suma +
+                        (fila.cuerpo.items ?? [])
+                            .filter((item) => idsGarrafon.includes(item.producto_id))
+                            .reduce((parcial, item) => parcial + Number(item.cantidad), 0),
+                    0,
+                ),
             }
         },
 
@@ -186,7 +247,7 @@ export const usarRuta = defineStore('ruta', {
                 total: lineas.reduce((suma, l) => suma + l.precio * l.cantidad, 0),
             })
 
-            this.contarLocalmente(lineas, cliente, envasesEntregados - envasesRecibidos)
+            await this.anotarEnElCelular(cliente, envasesEntregados - envasesRecibidos)
 
             return uuid
         },
@@ -209,29 +270,34 @@ export const usarRuta = defineStore('ruta', {
         },
 
         /**
-         * Mueve los contadores del celular sin esperar al servidor. Es
-         * una cuenta provisional: la buena llega con la próxima descarga.
+         * Deja constancia en el celular de lo que acaba de pasar, para
+         * que el repartidor lo vea reflejado sin esperar al servidor.
          */
-        contarLocalmente(lineas, cliente, prestados) {
-            const idsGarrafon = this.productos.filter((p) => p.tipo === 'garrafon').map((p) => p.id)
-
-            const garrafones = lineas
-                .filter((linea) => idsGarrafon.includes(linea.producto_id))
-                .reduce((suma, linea) => suma + linea.cantidad, 0)
-
-            this.vendidoLocal = {
-                garrafones: (this.vendidoLocal.garrafones ?? 0) + garrafones,
-                entregas: (this.vendidoLocal.entregas ?? 0) + 1,
-            }
+        async anotarEnElCelular(cliente, prestados) {
+            await this.contarLoQueFaltaMandar()
 
             if (cliente && prestados !== 0) {
-                const enMemoria = this.clientes.find((c) => c.id === cliente.id)
-
-                if (enMemoria) {
-                    enMemoria.garrafones_prestados += prestados
-                    baseLocal.clientes.put({ ...enMemoria })
-                }
+                await this.guardarCliente(cliente.id, (guardado) => {
+                    guardado.garrafones_prestados += prestados
+                })
             }
+        },
+
+        /**
+         * Cambia un cliente en memoria y en IndexedDB a la vez. Si solo
+         * se cambiara en memoria, al reabrir la app volvería a decir lo
+         * de antes y se le podría cobrar dos veces.
+         */
+        async guardarCliente(clienteId, cambiar) {
+            const enMemoria = this.clientes.find((c) => c.id === clienteId)
+
+            if (! enMemoria) {
+                return
+            }
+
+            cambiar(enMemoria)
+
+            await baseLocal.clientes.put(JSON.parse(JSON.stringify(enMemoria)))
         },
     },
 })

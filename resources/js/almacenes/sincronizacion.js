@@ -74,6 +74,10 @@ export const usarSincronizacion = defineStore('sincronizacion', {
                 .where('estado')
                 .equals(ESTADOS.RECHAZADO)
                 .count()
+
+            // La pantalla de ruta recuenta lo suyo al oír esto. Se avisa
+            // por el navegador para que ningún almacén dependa del otro.
+            window.dispatchEvent(new CustomEvent('cola-cambio'))
         },
 
         /**

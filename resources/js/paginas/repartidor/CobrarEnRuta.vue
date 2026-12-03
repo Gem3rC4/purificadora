@@ -43,9 +43,14 @@ async function confirmar() {
         esAnticipo: sobra.value > 0,
     })
 
-    // Se descuenta de una vez en el celular, para que la lista no siga
-    // diciendo que debe lo mismo.
-    cliente.value.credito.saldo = String(Math.max(deuda.value - Number(monto.value), 0))
+    // Se descuenta en el celular, y se guarda: si solo se cambiara en
+    // memoria, al reabrir la app volvería a aparecer debiendo todo y se
+    // le podría cobrar dos veces.
+    const abonado = Number(monto.value)
+
+    await ruta.guardarCliente(cliente.value.id, (guardado) => {
+        guardado.credito.saldo = String(Math.max(deuda.value - abonado, 0))
+    })
 
     listo.value = true
     guardando.value = false

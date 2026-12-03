@@ -26,6 +26,10 @@ onMounted(async () => {
         await ruta.cargarDeLocal()
     }
 
+    // Lo que se descargó en la mañana decía «debe entregar Q0»: hay que
+    // pedir la jornada de ahora o el faltante saldría disparatado.
+    await ruta.refrescarLaJornada()
+
     for (const linea of ruta.jornada?.carga ?? []) {
         regreso[linea.producto_id] = ''
     }
