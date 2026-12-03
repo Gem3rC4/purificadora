@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { api, erroresDeValidacion, mensajeDeError } from '../../lib/api'
 import EncabezadoPagina from '../../componentes/EncabezadoPagina.vue'
@@ -133,7 +133,14 @@ async function guardar() {
             error.value = mensajeDeError(e, 'No se pudo guardar el cliente.')
         }
 
-        document.querySelector('[aria-invalid="true"], .border-red-400')?.focus?.()
+        // Hay que esperar a que Vue pinte los errores: sin esto se busca
+        // en el DOM anterior, no se encuentra nada y la página no se mueve.
+        await nextTick()
+
+        const primerCampoConError = document.querySelector('[aria-invalid="true"], .border-red-400')
+
+        primerCampoConError?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+        primerCampoConError?.focus?.({ preventScroll: true })
     } finally {
         guardando.value = false
     }

@@ -154,7 +154,22 @@ const avisoDeCredito = computed(() => {
         : null
 })
 
-const listaParaGuardar = computed(() => lineas.length > 0 && total.value >= 0)
+const lineaSinCantidad = computed(() => lineas.some((linea) => ! (Number(linea.cantidad) > 0)))
+
+const listaParaGuardar = computed(
+    () => lineas.length > 0 && ! lineaSinCantidad.value && total.value >= 0,
+)
+
+/**
+ * Al salir de la casilla vacía se vuelve a 1. Borrar el «1» para
+ * escribir «12» es lo normal; lo que no puede pasar es que se mande
+ * una venta con cantidad cero y la rechace el servidor.
+ */
+function asegurarCantidad(linea) {
+    if (! (Number(linea.cantidad) > 0)) {
+        linea.cantidad = 1
+    }
+}
 
 async function guardar() {
     guardando.value = true
@@ -244,7 +259,11 @@ onMounted(cargarProductos)
                                                 type="number"
                                                 min="1"
                                                 :aria-label="`Cantidad de ${linea.nombre}`"
-                                                class="w-20 rounded-lg border border-slate-300 px-2 py-1.5 text-right focus:border-marca-500 focus:ring-2 focus:ring-marca-200 focus:outline-none"
+                                                class="w-20 rounded-lg border px-2 py-1.5 text-right focus:ring-2 focus:ring-marca-200 focus:outline-none"
+                                                :class="Number(linea.cantidad) > 0
+                                                    ? 'border-slate-300 focus:border-marca-500'
+                                                    : 'border-amber-400'"
+                                                @blur="asegurarCantidad(linea)"
                                             >
                                         </td>
                                         <td class="py-2.5 pr-3">

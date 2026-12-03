@@ -1,5 +1,5 @@
 <script setup>
-import { ref, watch } from 'vue'
+import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { api } from '../lib/api'
 import { quetzales } from '../lib/formato'
 import Icono from './Icono.vue'
@@ -15,6 +15,7 @@ const props = defineProps({
 
 const emit = defineEmits(['elegir'])
 
+const contenedor = ref(null)
 const termino = ref('')
 const resultados = ref([])
 const buscando = ref(false)
@@ -58,10 +59,23 @@ function quitar() {
     emit('elegir', null)
     abierto.value = false
 }
+
+/**
+ * La lista se cierra al tocar fuera. Sin esto quedaba flotando encima de
+ * los botones de producto hasta elegir a alguien o recargar.
+ */
+function cerrarSiEsFuera(evento) {
+    if (contenedor.value && ! contenedor.value.contains(evento.target)) {
+        abierto.value = false
+    }
+}
+
+onMounted(() => document.addEventListener('mousedown', cerrarSiEsFuera))
+onBeforeUnmount(() => document.removeEventListener('mousedown', cerrarSiEsFuera))
 </script>
 
 <template>
-    <div>
+    <div ref="contenedor">
         <!-- Cliente ya elegido -->
         <div
             v-if="props.seleccionado"
@@ -103,6 +117,7 @@ function quitar() {
                 aria-label="Buscar cliente"
                 class="w-full rounded-lg border border-slate-300 py-2.5 pr-3 pl-10 focus:border-marca-500 focus:ring-2 focus:ring-marca-200 focus:outline-none"
                 @focus="abierto = true"
+                @keydown.escape="abierto = false"
             >
 
             <ul
