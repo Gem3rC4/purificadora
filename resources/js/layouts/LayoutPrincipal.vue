@@ -10,7 +10,7 @@ const menuAbierto = ref(false)
         <MenuLateral :abierto="menuAbierto" @cerrar="menuAbierto = false" />
 
         <!-- Barra superior, solo en celular: en pantalla grande el menú va fijo. -->
-        <header class="sticky top-0 z-20 flex items-center gap-3 bg-agua-950 px-4 py-3 lg:hidden">
+        <header class="no-imprimir sticky top-0 z-20 flex items-center gap-3 bg-agua-950 px-4 py-3 lg:hidden">
             <button
                 type="button"
                 aria-label="Abrir el menú"

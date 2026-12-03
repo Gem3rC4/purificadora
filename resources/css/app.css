@@ -34,3 +34,51 @@
 @utility cifras {
     font-variant-numeric: tabular-nums;
 }
+
+/*
+ * Lo que se imprime.
+ *
+ * El corte de fin de semana o de mes se firma y se archiva en papel, así
+ * que la hoja sale sin el menú, sin botones y sin sombras: eso en una
+ * impresora solo gasta tinta.
+ */
+@media print {
+    .no-imprimir {
+        display: none !important;
+    }
+
+    html,
+    body {
+        background: #fff;
+    }
+
+    /* En pantalla el contenido se corre para dejarle sitio al menú. */
+    main {
+        padding-left: 0 !important;
+    }
+
+    main > div {
+        max-width: none !important;
+        padding: 0 !important;
+    }
+
+    .papel,
+    .papel * {
+        box-shadow: none !important;
+    }
+
+    /* Una fila partida entre dos hojas no se puede leer. */
+    tr,
+    .no-cortar {
+        break-inside: avoid;
+    }
+
+    /* Los encabezados de tabla se repiten en cada hoja. */
+    thead {
+        display: table-header-group;
+    }
+
+    @page {
+        margin: 1.4cm;
+    }
+}

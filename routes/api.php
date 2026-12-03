@@ -199,6 +199,10 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
 
             Route::get('reportes/resultado', [ReporteController::class, 'resultado'])
                 ->name('reportes.resultado');
+
+            // El corte que se imprime y se archiva a fin de semana o de mes.
+            Route::get('reportes/corte', [ReporteController::class, 'corte'])
+                ->name('reportes.corte');
         });
 
         /*

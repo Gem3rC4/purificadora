@@ -3,6 +3,9 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
+use App\Http\Resources\V1\EmpresaResource;
+use App\Http\Resources\V1\GastoResource;
+use App\Models\Cobro;
 use App\Models\Gasto;
 use App\Models\Venta;
 use App\Models\VentaItem;
@@ -19,6 +22,118 @@ use Illuminate\Validation\Rule;
  */
 class ReporteController extends Controller
 {
+    /**
+     * El corte del periodo, para imprimir y archivar.
+     *
+     * Trae de un solo golpe todo lo que lleva una hoja de corte —lo que
+     * se vendió, lo que entró de cobros y cada gasto con su fecha— porque
+     * se firma y se guarda en físico, y una hoja a la que le falta un
+     * gasto no sirve para cuadrar la caja.
+     */
+    public function corte(Request $request): JsonResponse
+    {
+        [$desde, $hasta] = $this->periodo($request);
+
+        // Un corte es de una semana o de un mes. Sin tope, alguien pide
+        // diez años y la consulta se queda colgada.
+        if ($desde->diffInDays($hasta) > 366) {
+            return response()->json([
+                'message' => 'El corte es de un año como máximo. Acorte las fechas.',
+                'errors' => ['hasta' => ['El corte es de un año como máximo.']],
+            ], 422);
+        }
+
+        $ventas = fn () => Venta::activas()
+            ->whereDate('ventas.fecha_hora', '>=', $desde)
+            ->whereDate('ventas.fecha_hora', '<=', $hasta);
+
+        $costo = round((float) VentaItem::query()
+            ->whereIn('venta_id', $ventas()->select('ventas.id'))
+            ->selectRaw('COALESCE(SUM(cantidad * costo_unitario), 0) as total')
+            ->value('total'), 2);
+
+        $gastos = fn () => Gasto::query()
+            ->whereDate('fecha', '>=', $desde)
+            ->whereDate('fecha', '<=', $hasta);
+
+        $ingresos = round((float) $ventas()->sum('total'), 2);
+        $totalGastos = round((float) $gastos()->sum('monto'), 2);
+        $contado = round((float) $ventas()->sum('monto_contado'), 2);
+        $alCredito = round((float) $ventas()->sum('monto_credito'), 2);
+
+        $cobrado = round((float) Cobro::query()
+            ->where('estado', 'activo')
+            ->whereDate('fecha_hora', '>=', $desde)
+            ->whereDate('fecha_hora', '<=', $hasta)
+            ->sum('monto'), 2);
+
+        $margen = round($ingresos - $costo, 2);
+
+        return response()->json([
+            // Sin envolver en «data»: esta respuesta es una hoja entera,
+            // no un recurso suelto.
+            'empresa' => EmpresaResource::make($request->user()->empresa)->resolve($request),
+            'periodo' => [
+                'desde' => $desde->toDateString(),
+                'hasta' => $hasta->toDateString(),
+                'dias' => $desde->diffInDays($hasta) + 1,
+            ],
+
+            'ventas' => [
+                'totales' => [
+                    'ventas' => $ingresos,
+                    'contado' => $contado,
+                    'credito' => $alCredito,
+                    'descuentos' => round((float) $ventas()->sum('descuento'), 2),
+                    'numero_de_ventas' => $ventas()->count(),
+                ],
+                'por_dia' => $this->agrupar('dia', $ventas()),
+                'por_producto' => $this->agrupar('producto', $ventas()),
+                'por_ruta' => $this->agrupar('ruta', $ventas()),
+            ],
+
+            'gastos' => [
+                'total' => $totalGastos,
+                'por_categoria' => $gastos()
+                    ->leftJoin('categorias_gasto', 'categorias_gasto.id', '=', 'gastos.categoria_gasto_id')
+                    ->selectRaw("COALESCE(categorias_gasto.nombre, 'Sin categoría') as categoria, COUNT(*) as cuantos, SUM(gastos.monto) as total")
+                    ->groupBy('categoria')
+                    ->orderByDesc('total')
+                    ->get()
+                    ->map(fn ($fila) => [
+                        'categoria' => $fila->categoria,
+                        'cuantos' => (int) $fila->cuantos,
+                        'total' => round((float) $fila->total, 2),
+                    ]),
+                // Cada gasto, uno por uno: es lo que se revisa contra los
+                // recibos al cuadrar el mes.
+                'detalle' => GastoResource::collection(
+                    $gastos()
+                        ->with(['categoria', 'empleado', 'vehiculo'])
+                        ->orderBy('fecha')
+                        ->orderBy('id')
+                        ->get(),
+                )->resolve($request),
+            ],
+
+            'dinero' => [
+                'entro_de_contado' => $contado,
+                'entro_de_cobros' => $cobrado,
+                'entro_en_total' => round($contado + $cobrado, 2),
+                'salio_en_gastos' => $totalGastos,
+                'quedo_en_caja' => round($contado + $cobrado - $totalGastos, 2),
+            ],
+
+            'resultado' => [
+                'ingresos' => $ingresos,
+                'costo_del_producto' => $costo,
+                'margen_bruto' => $margen,
+                'gastos' => $totalGastos,
+                'ganancia' => round($margen - $totalGastos, 2),
+            ],
+        ]);
+    }
+
     /** Ventas del periodo, agrupadas como se quiera mirar. */
     public function ventas(Request $request): JsonResponse
     {

@@ -1,5 +1,6 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import { api, mensajeDeError } from '../lib/api'
 import { usarSesion } from '../almacenes/sesion'
 import {
@@ -15,10 +16,102 @@ import GraficaVentas from '../componentes/GraficaVentas.vue'
 import Icono from '../componentes/Icono.vue'
 
 const sesion = usarSesion()
+const router = useRouter()
 
 const datos = ref(null)
 const cargando = ref(true)
 const error = ref('')
+
+/*
+ * El buscador de arriba: lo que de verdad se busca desde el inicio es un
+ * cliente —«¿cuánto debe Doña Rosa?»—, así que busca clientes y nada
+ * más, y el texto del campo lo dice.
+ */
+const termino = ref('')
+const encontrados = ref([])
+const buscando = ref(false)
+const listaAbierta = ref(false)
+let temporizador = null
+
+function alEscribir() {
+    clearTimeout(temporizador)
+    const texto = termino.value.trim()
+
+    if (texto.length < 2) {
+        encontrados.value = []
+        listaAbierta.value = false
+
+        return
+    }
+
+    // Se espera a que deje de escribir: una consulta por letra sobraría.
+    temporizador = setTimeout(() => buscarClientes(texto), 300)
+}
+
+async function buscarClientes(texto) {
+    buscando.value = true
+
+    try {
+        const { data } = await api.get('/clientes', {
+            params: { buscar: texto, por_pagina: 6 },
+        })
+
+        // Mientras venía la respuesta pudo seguir escribiendo.
+        if (termino.value.trim() === texto) {
+            encontrados.value = data.data
+            listaAbierta.value = true
+        }
+    } catch {
+        // Un buscador que falla se queda callado; el resto de la pantalla sirve.
+        encontrados.value = []
+    } finally {
+        buscando.value = false
+    }
+}
+
+function abrirCliente(cliente) {
+    cerrarBusqueda()
+    router.push(`/clientes/${cliente.id}`)
+}
+
+/** Enter lleva al listado completo, con el filtro ya puesto. */
+function verTodos() {
+    const texto = termino.value.trim()
+
+    if (!texto) {
+        return
+    }
+
+    cerrarBusqueda()
+    router.push({ path: '/clientes', query: { buscar: texto } })
+}
+
+/*
+ * Al salir del buscador se cierra la lista, pero solo si el foco se fue
+ * de verdad: si pasó a un resultado, cerrar aquí se comería el clic.
+ */
+function alSalirDelBuscador(evento) {
+    if (!evento.currentTarget.contains(evento.relatedTarget)) {
+        listaAbierta.value = false
+    }
+}
+
+function cerrarBusqueda() {
+    clearTimeout(temporizador)
+    termino.value = ''
+    encontrados.value = []
+    listaAbierta.value = false
+}
+
+/*
+ * La campana lleva a las alertas, que ya están en esta misma pantalla más
+ * abajo. En el celular quedan fuera de vista y nadie las encuentra.
+ */
+const panelDeAlertas = ref(null)
+
+function irALasAlertas() {
+    panelDeAlertas.value?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+}
 
 const ACCIONES = [
     { texto: 'Nueva venta', ruta: '/ventas', principal: true },
@@ -107,20 +200,68 @@ function resumenDeCaja(ruta) {
             </div>
 
             <div class="flex items-center gap-3">
-                <div class="relative hidden sm:block">
+                <div class="relative hidden sm:block" @focusout="alSalirDelBuscador">
                     <span class="pointer-events-none absolute inset-y-0 left-3 flex items-center text-slate-400">
                         <Icono nombre="lupa" />
                     </span>
                     <input
+                        v-model="termino"
                         type="search"
-                        placeholder="Buscar cliente, pedido o repartidor…"
+                        placeholder="Buscar cliente…"
+                        aria-label="Buscar cliente"
                         class="w-72 rounded-xl border border-slate-200 bg-white py-2.5 pr-3 pl-10 text-sm placeholder:text-slate-400 focus:border-marca-500 focus:ring-2 focus:ring-marca-200 focus:outline-none"
+                        @input="alEscribir"
+                        @keydown.enter.prevent="verTodos"
+                        @keydown.esc="cerrarBusqueda"
                     >
+
+                    <div
+                        v-if="listaAbierta"
+                        class="absolute top-full right-0 left-0 z-20 mt-2 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-lg"
+                    >
+                        <p v-if="!encontrados.length" class="px-4 py-3 text-sm text-slate-500">
+                            Ningún cliente con ese nombre.
+                        </p>
+
+                        <ul v-else class="divide-y divide-slate-100">
+                            <li v-for="cliente in encontrados" :key="cliente.id">
+                                <button
+                                    type="button"
+                                    class="flex w-full items-baseline justify-between gap-3 px-4 py-2.5 text-left transition hover:bg-marca-50"
+                                    @click="abrirCliente(cliente)"
+                                >
+                                    <span class="min-w-0">
+                                        <span class="block truncate text-sm font-medium text-agua-950">
+                                            {{ cliente.nombre }}
+                                        </span>
+                                        <span class="block truncate text-xs text-slate-500">
+                                            {{ cliente.ruta?.nombre ?? 'Sin ruta' }}
+                                        </span>
+                                    </span>
+                                    <span
+                                        v-if="Number(cliente.credito?.saldo) > 0"
+                                        class="cifras shrink-0 text-xs font-semibold text-amber-700"
+                                    >
+                                        debe {{ quetzales(cliente.credito.saldo) }}
+                                    </span>
+                                </button>
+                            </li>
+                        </ul>
+
+                        <button
+                            type="button"
+                            class="block w-full border-t border-slate-100 bg-slate-50 px-4 py-2 text-left text-xs font-semibold text-marca-700 hover:bg-slate-100"
+                            @click="verTodos"
+                        >
+                            Ver todos los que coincidan
+                        </button>
+                    </div>
                 </div>
                 <button
                     type="button"
-                    aria-label="Alertas"
+                    aria-label="Ir a las alertas"
                     class="relative rounded-xl border border-slate-200 bg-white p-2.5 text-slate-500 transition hover:text-agua-900"
+                    @click="irALasAlertas"
                 >
                     <Icono nombre="campana" />
                     <span
@@ -247,7 +388,7 @@ function resumenDeCaja(ruta) {
                 </section>
 
                 <!-- Alertas -->
-                <section class="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200/70">
+                <section ref="panelDeAlertas" class="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200/70">
                     <h2 class="mb-4 text-lg font-semibold text-agua-950">Alertas</h2>
 
                     <p v-if="!datos.alertas.length" class="py-8 text-center text-slate-500">

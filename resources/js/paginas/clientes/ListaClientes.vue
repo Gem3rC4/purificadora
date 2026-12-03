@@ -1,5 +1,6 @@
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import { api, mensajeDeError } from '../../lib/api'
 import { usarSesion } from '../../almacenes/sesion'
 import { numero, quetzales } from '../../lib/formato'
@@ -18,7 +19,10 @@ const total = ref(0)
 const cargando = ref(true)
 const error = ref('')
 
-const buscar = ref('')
+const route = useRoute()
+
+// El buscador del inicio manda para acá con el término puesto.
+const buscar = ref(route.query.buscar ?? '')
 const rutaId = ref('')
 const tipo = ref('')
 const conSaldo = ref(false)

@@ -1,10 +1,11 @@
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute } from 'vue-router'
-import { api, mensajeDeError } from '../../lib/api'
+import { api, erroresDeValidacion, mensajeDeError } from '../../lib/api'
 import { usarSesion } from '../../almacenes/sesion'
 import { fechaLarga, horaCorta, numero, quetzales } from '../../lib/formato'
 import EncabezadoPagina from '../../componentes/EncabezadoPagina.vue'
+import Campo from '../../componentes/Campo.vue'
 import Estado from '../../componentes/Estado.vue'
 
 const route = useRoute()
@@ -20,6 +21,26 @@ const error = ref('')
 const guardando = ref(false)
 const errorAlGuardar = ref('')
 
+/*
+ * Los gastos de la ruta se anotan aquí mismo.
+ *
+ * Antes había que salirse a Gastos, crearlo y acordarse de elegir la ruta
+ * correcta, justo en el momento en que es más fácil equivocarse. Desde
+ * aquí la ruta y el repartidor van puestos solos.
+ */
+const gastos = ref([])
+const categorias = ref([])
+const gasto = reactive({
+    abierto: false,
+    descripcion: '',
+    monto: '',
+    categoria_gasto_id: '',
+    con_comprobante: false,
+    numero_comprobante: '',
+    guardando: false,
+})
+const erroresDelGasto = ref({})
+
 const regreso = reactive({})
 const conteo = reactive({})
 const notaCierre = ref('')
@@ -32,8 +53,13 @@ async function cargar() {
     error.value = ''
 
     try {
-        const { data } = await api.get(`/jornadas/${route.params.id}`)
+        const [{ data }, susGastos] = await Promise.all([
+            api.get(`/jornadas/${route.params.id}`),
+            api.get('/gastos', { params: { jornada_ruta_id: route.params.id, por_pagina: 50 } }),
+        ])
+
         jornada.value = data.data
+        gastos.value = susGastos.data.data
 
         for (const linea of jornada.value.carga) {
             regreso[linea.producto_id] = linea.regresada || ''
@@ -49,6 +75,81 @@ async function cargar() {
     } finally {
         cargando.value = false
     }
+}
+
+async function abrirElGasto() {
+    erroresDelGasto.value = {}
+    gasto.abierto = true
+
+    if (categorias.value.length) {
+        return
+    }
+
+    try {
+        const { data } = await api.get('/categorias-gasto')
+
+        // Las de ruta primero: combustible y viáticos son el 90 % de lo
+        // que se anota al cerrar el día.
+        categorias.value = [...data.data].sort(
+            (a, b) => Number(b.es_de_ruta) - Number(a.es_de_ruta),
+        )
+        gasto.categoria_gasto_id = categorias.value[0]?.id ?? ''
+    } catch (e) {
+        erroresDelGasto.value = { categoria_gasto_id: mensajeDeError(e, 'No se pudieron cargar las categorías.') }
+    }
+}
+
+async function guardarElGasto() {
+    gasto.guardando = true
+    erroresDelGasto.value = {}
+
+    try {
+        await api.post('/gastos', {
+            descripcion: gasto.descripcion,
+            monto: Number(gasto.monto),
+            categoria_gasto_id: Number(gasto.categoria_gasto_id),
+            // Lo que evita el error: la ruta y el repartidor no se eligen.
+            jornada_ruta_id: jornada.value.id,
+            empleado_id: jornada.value.repartidor?.id ?? null,
+            con_comprobante: gasto.con_comprobante,
+            numero_comprobante: gasto.con_comprobante ? gasto.numero_comprobante : null,
+            forma_pago: 'efectivo',
+        })
+
+        Object.assign(gasto, {
+            abierto: false,
+            descripcion: '',
+            monto: '',
+            con_comprobante: false,
+            numero_comprobante: '',
+        })
+
+        /*
+         * El gasto cambia lo que el repartidor debe entregar, así que hay
+         * que volver a traer la jornada. Pero sin recargar la pantalla
+         * entera: quien está contando el efectivo ya escribió billetes en
+         * el formulario y perdería la cuenta.
+         */
+        await refrescarElDinero()
+    } catch (e) {
+        erroresDelGasto.value = erroresDeValidacion(e)
+    } finally {
+        gasto.guardando = false
+    }
+}
+
+/**
+ * Vuelve a traer la jornada y sus gastos sin tocar lo que haya escrito en
+ * el regreso ni en el conteo.
+ */
+async function refrescarElDinero() {
+    const [{ data }, susGastos] = await Promise.all([
+        api.get(`/jornadas/${route.params.id}`),
+        api.get('/gastos', { params: { jornada_ruta_id: route.params.id, por_pagina: 50 } }),
+    ])
+
+    jornada.value = data.data
+    gastos.value = susGastos.data.data
 }
 
 const enRuta = computed(() => ['cargada', 'en_ruta'].includes(jornada.value?.estado))
@@ -266,6 +367,135 @@ onMounted(cargar)
                                 <dd class="cifras font-bold text-agua-950">−{{ quetzales(jornada.dinero.gastos) }}</dd>
                             </div>
                         </dl>
+
+                        <!-- Los gastos de la ruta, y cómo anotar uno más -->
+                        <div class="mt-4 border-t border-slate-100 pt-4">
+                            <ul v-if="gastos.length" class="mb-3 flex flex-col gap-1.5 text-sm">
+                                <li
+                                    v-for="suGasto in gastos"
+                                    :key="suGasto.id"
+                                    class="flex items-baseline justify-between gap-3"
+                                >
+                                    <span class="min-w-0 text-slate-600">
+                                        <span class="truncate">{{ suGasto.descripcion }}</span>
+                                        <span class="text-xs text-slate-400">
+                                            · {{ suGasto.categoria?.nombre ?? 'Sin categoría' }}
+                                            <template v-if="!suGasto.con_comprobante"> · sin comprobante</template>
+                                        </span>
+                                    </span>
+                                    <span class="cifras shrink-0 font-medium text-agua-900">
+                                        {{ quetzales(suGasto.monto) }}
+                                    </span>
+                                </li>
+                            </ul>
+
+                            <button
+                                v-if="!gasto.abierto && !cerrada"
+                                type="button"
+                                class="text-sm font-semibold text-marca-600 hover:text-marca-700"
+                                @click="abrirElGasto"
+                            >
+                                + Anotar un gasto de esta ruta
+                            </button>
+
+                            <form
+                                v-else-if="gasto.abierto"
+                                class="flex flex-col gap-3 rounded-xl bg-slate-50 p-3"
+                                @submit.prevent="guardarElGasto"
+                            >
+                                <p class="text-xs text-slate-500">
+                                    Se anota a {{ jornada.ruta?.nombre }}
+                                    <template v-if="jornada.repartidor"> y a {{ jornada.repartidor.nombre }}</template>.
+                                </p>
+
+                                <Campo etiqueta="En qué se gastó" requerido :error="erroresDelGasto.descripcion">
+                                    <template #default="{ id }">
+                                        <input
+                                            :id="id"
+                                            v-model="gasto.descripcion"
+                                            type="text"
+                                            required
+                                            autofocus
+                                            placeholder="Diésel del camión"
+                                            class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-marca-500 focus:ring-2 focus:ring-marca-200 focus:outline-none"
+                                        >
+                                    </template>
+                                </Campo>
+
+                                <div class="grid gap-3 sm:grid-cols-2">
+                                    <Campo etiqueta="Cuánto (Q)" requerido :error="erroresDelGasto.monto">
+                                        <template #default="{ id }">
+                                            <input
+                                                :id="id"
+                                                v-model="gasto.monto"
+                                                type="number"
+                                                min="0.01"
+                                                step="0.01"
+                                                required
+                                                class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-marca-500 focus:ring-2 focus:ring-marca-200 focus:outline-none"
+                                            >
+                                        </template>
+                                    </Campo>
+
+                                    <Campo etiqueta="Categoría" requerido :error="erroresDelGasto.categoria_gasto_id">
+                                        <template #default="{ id }">
+                                            <select
+                                                :id="id"
+                                                v-model="gasto.categoria_gasto_id"
+                                                class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-marca-500 focus:ring-2 focus:ring-marca-200 focus:outline-none"
+                                            >
+                                                <option v-for="categoria in categorias" :key="categoria.id" :value="categoria.id">
+                                                    {{ categoria.nombre }}
+                                                </option>
+                                            </select>
+                                        </template>
+                                    </Campo>
+                                </div>
+
+                                <label class="flex items-center gap-2 text-sm">
+                                    <input
+                                        v-model="gasto.con_comprobante"
+                                        type="checkbox"
+                                        class="size-4 rounded border-slate-300 text-marca-600 focus:ring-marca-300"
+                                    >
+                                    <span class="text-slate-700">Trae comprobante</span>
+                                </label>
+
+                                <Campo
+                                    v-if="gasto.con_comprobante"
+                                    etiqueta="Número del comprobante"
+                                    requerido
+                                    :error="erroresDelGasto.numero_comprobante"
+                                >
+                                    <template #default="{ id }">
+                                        <input
+                                            :id="id"
+                                            v-model="gasto.numero_comprobante"
+                                            type="text"
+                                            required
+                                            class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-marca-500 focus:ring-2 focus:ring-marca-200 focus:outline-none"
+                                        >
+                                    </template>
+                                </Campo>
+
+                                <div class="flex gap-2">
+                                    <button
+                                        type="submit"
+                                        :disabled="gasto.guardando"
+                                        class="rounded-lg bg-marca-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-marca-700 disabled:opacity-60"
+                                    >
+                                        {{ gasto.guardando ? 'Guardando…' : 'Anotar el gasto' }}
+                                    </button>
+                                    <button
+                                        type="button"
+                                        class="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-agua-900"
+                                        @click="gasto.abierto = false"
+                                    >
+                                        Cancelar
+                                    </button>
+                                </div>
+                            </form>
+                        </div>
 
                         <!-- Si gastó más de lo que cobró, el dinero va al revés. -->
                         <p class="mt-3 flex items-center justify-between gap-3 rounded-lg bg-slate-100 px-3 py-3">

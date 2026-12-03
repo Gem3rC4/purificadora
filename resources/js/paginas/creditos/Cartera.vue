@@ -4,6 +4,7 @@ import { api, mensajeDeError } from '../../lib/api'
 import { numero, quetzales } from '../../lib/formato'
 import EncabezadoPagina from '../../componentes/EncabezadoPagina.vue'
 import Estado from '../../componentes/Estado.vue'
+import Paginacion from '../../componentes/Paginacion.vue'
 import TarjetaIndicador from '../../componentes/TarjetaIndicador.vue'
 
 const resumen = ref(null)
@@ -11,6 +12,7 @@ const morosos = ref([])
 const cargando = ref(true)
 const error = ref('')
 const diasMinimos = ref('0')
+const paginacion = ref({ pagina: 1, ultimaPagina: 1, total: 0 })
 
 const PLAZOS = [
     { valor: '0', texto: 'Todos los vencidos' },
@@ -19,18 +21,31 @@ const PLAZOS = [
     { valor: '60', texto: 'Más de 60 días' },
 ]
 
-async function cargar() {
+async function cargar(pagina = 1) {
     cargando.value = true
     error.value = ''
 
     try {
         const [r, v] = await Promise.all([
             api.get('/creditos/resumen'),
-            api.get('/creditos/vencidos', { params: { dias_minimos: diasMinimos.value } }),
+            api.get('/creditos/vencidos', {
+                params: { dias_minimos: diasMinimos.value, page: pagina },
+            }),
         ])
 
         resumen.value = r.data.data
         morosos.value = v.data.data
+
+        /*
+         * El servidor manda los morosos de a páginas. Sin esto la oficina
+         * veía los primeros y no había ninguna señal de que faltaban los
+         * demás: con 300 clientes al crédito nunca se llegaba al 51.
+         */
+        paginacion.value = {
+            pagina: v.data.meta.current_page,
+            ultimaPagina: v.data.meta.last_page,
+            total: v.data.meta.total,
+        }
     } catch (e) {
         error.value = mensajeDeError(e, 'No se pudo cargar la cartera.')
     } finally {
@@ -38,9 +53,11 @@ async function cargar() {
     }
 }
 
-watch(diasMinimos, cargar)
+// Al cambiar el filtro se vuelve a la primera página: la cuarta página de
+// «más de 60 días» puede no existir.
+watch(diasMinimos, () => cargar(1))
 
-onMounted(cargar)
+onMounted(() => cargar())
 </script>
 
 <template>
@@ -154,6 +171,16 @@ onMounted(cargar)
                                 </tr>
                             </tbody>
                         </table>
+                    </div>
+
+                    <div v-if="morosos.length" class="mt-4">
+                        <Paginacion
+                            :pagina="paginacion.pagina"
+                            :ultima-pagina="paginacion.ultimaPagina"
+                            :total="paginacion.total"
+                            nombre="clientes atrasados"
+                            @ir="cargar"
+                        />
                     </div>
                 </section>
             </template>

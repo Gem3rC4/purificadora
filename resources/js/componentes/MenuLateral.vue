@@ -64,12 +64,12 @@ const etiquetaDelRol = computed(() => ({
     <!-- Capa oscura en celular, para cerrar tocando fuera del menú. -->
     <div
         v-if="abierto"
-        class="fixed inset-0 z-30 bg-agua-950/60 lg:hidden"
+        class="no-imprimir fixed inset-0 z-30 bg-agua-950/60 lg:hidden"
         @click="emit('cerrar')"
     />
 
     <aside
-        class="fixed inset-y-0 left-0 z-40 flex w-72 flex-col bg-agua-950 transition-transform duration-200 lg:translate-x-0"
+        class="no-imprimir fixed inset-y-0 left-0 z-40 flex w-72 flex-col bg-agua-950 transition-transform duration-200 lg:translate-x-0"
         :class="abierto ? 'translate-x-0' : '-translate-x-full'"
     >
         <div class="flex items-center gap-3 px-6 py-6">

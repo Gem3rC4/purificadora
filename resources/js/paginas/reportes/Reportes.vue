@@ -110,7 +110,16 @@ onMounted(cargar)
 
 <template>
     <div class="flex flex-col gap-6">
-        <EncabezadoPagina titulo="Reportes" descripcion="Cuánto se vendió y cuánto quedó." />
+        <EncabezadoPagina titulo="Reportes" descripcion="Cuánto se vendió y cuánto quedó.">
+            <template #acciones>
+                <RouterLink
+                    to="/reportes/corte"
+                    class="rounded-xl bg-marca-600 px-5 py-2.5 font-semibold text-white transition hover:bg-marca-700"
+                >
+                    Corte para imprimir
+                </RouterLink>
+            </template>
+        </EncabezadoPagina>
 
         <section class="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200/70">
             <div class="flex flex-wrap items-end gap-3">

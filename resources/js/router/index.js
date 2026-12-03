@@ -26,6 +26,7 @@ const ListaEmpleados = () => import('../paginas/empleados/ListaEmpleados.vue')
 const FormularioEmpleado = () => import('../paginas/empleados/FormularioEmpleado.vue')
 const FichaEmpleado = () => import('../paginas/empleados/FichaEmpleado.vue')
 const Reportes = () => import('../paginas/reportes/Reportes.vue')
+const Corte = () => import('../paginas/reportes/Corte.vue')
 const Garrafones = () => import('../paginas/garrafones/Garrafones.vue')
 const Bodega = () => import('../paginas/inventario/Bodega.vue')
 const Kardex = () => import('../paginas/inventario/Kardex.vue')
@@ -188,6 +189,12 @@ const router = createRouter({
             path: '/reportes',
             name: 'reportes',
             component: Reportes,
+        },
+        {
+            path: '/reportes/corte',
+            name: 'corte',
+            component: Corte,
+            meta: { soloOficina: true },
         },
         {
             path: '/garrafones',
