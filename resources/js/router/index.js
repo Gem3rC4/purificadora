@@ -26,10 +26,10 @@ const ListaEmpleados = () => import('../paginas/empleados/ListaEmpleados.vue')
 const FormularioEmpleado = () => import('../paginas/empleados/FormularioEmpleado.vue')
 const FichaEmpleado = () => import('../paginas/empleados/FichaEmpleado.vue')
 const Reportes = () => import('../paginas/reportes/Reportes.vue')
+const Garrafones = () => import('../paginas/garrafones/Garrafones.vue')
 
 /** Los módulos que todavía no tienen pantalla, pero sí lugar en el menú. */
 const modulosPendientes = [
-    ['garrafones', 'Garrafones'],
     ['configuracion', 'Configuración'],
 ]
 
@@ -180,6 +180,11 @@ const router = createRouter({
             path: '/reportes',
             name: 'reportes',
             component: Reportes,
+        },
+        {
+            path: '/garrafones',
+            name: 'garrafones',
+            component: Garrafones,
         },
         {
             path: '/:pathMatch(.*)*',

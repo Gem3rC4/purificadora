@@ -12,6 +12,7 @@ const sesion = usarSesion()
 
 const cliente = ref(null)
 const cuenta = ref(null)
+const garrafones = ref([])
 const cargando = ref(true)
 const error = ref('')
 
@@ -20,6 +21,14 @@ const TIPOS = {
     tienda: 'Tienda',
     empresa: 'Empresa',
     institucion: 'Institución',
+}
+
+const TIPOS_DE_GARRAFON = {
+    prestamo: { texto: 'Se llevó', clase: 'text-amber-700' },
+    devolucion: { texto: 'Devolvió', clase: 'text-emerald-700' },
+    perdida: { texto: 'Dados por perdidos', clase: 'text-red-700' },
+    cobrado: { texto: 'Cobrados', clase: 'text-slate-600' },
+    ajuste: { texto: 'Ajuste', clase: 'text-slate-600' },
 }
 
 const TIPOS_DE_MOVIMIENTO = {
@@ -33,13 +42,15 @@ async function cargar() {
     error.value = ''
 
     try {
-        const [ficha, estadoCuenta] = await Promise.all([
+        const [ficha, estadoCuenta, envases] = await Promise.all([
             api.get(`/clientes/${route.params.id}`),
             api.get(`/clientes/${route.params.id}/estado-cuenta`),
+            api.get(`/clientes/${route.params.id}/garrafones`, { params: { por_pagina: 15 } }),
         ])
 
         cliente.value = ficha.data.data
         cuenta.value = estadoCuenta.data
+        garrafones.value = envases.data.data
     } catch (e) {
         error.value = mensajeDeError(e, 'No se pudo cargar el cliente.')
     } finally {
@@ -235,6 +246,55 @@ onMounted(cargar)
                                         <td class="cifras py-3 text-right text-slate-600">
                                             {{ quetzales(movimiento.saldo_nuevo) }}
                                         </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </section>
+
+                    <!-- Historial de envases -->
+                    <section class="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200/70 lg:col-span-3">
+                        <header class="mb-4 flex flex-wrap items-baseline justify-between gap-3">
+                            <h2 class="text-lg font-semibold text-agua-950">Garrafones</h2>
+                            <p class="text-sm text-slate-500">
+                                Tiene {{ numero(cliente.garrafones_prestados) }} sin devolver
+                            </p>
+                        </header>
+
+                        <p v-if="!garrafones.length" class="py-8 text-center text-slate-500">
+                            Nunca se le ha prestado un garrafón.
+                        </p>
+
+                        <div v-else class="-mx-5 overflow-x-auto px-5">
+                            <table class="w-full min-w-[520px] text-sm">
+                                <thead>
+                                    <tr class="border-b border-slate-200 text-left text-slate-500">
+                                        <th class="pb-3 pr-3 font-medium">Fecha</th>
+                                        <th class="pb-3 pr-3 font-medium">Qué pasó</th>
+                                        <th class="pb-3 pr-3 text-right font-medium">Cantidad</th>
+                                        <th class="pb-3 text-right font-medium">Le quedaron</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-slate-100">
+                                    <tr v-for="envase in garrafones" :key="envase.id">
+                                        <td class="py-3 pr-3 whitespace-nowrap text-slate-600">
+                                            {{ new Date(envase.fecha_hora).toLocaleDateString('es-GT') }}
+                                        </td>
+                                        <td class="py-3 pr-3">
+                                            <p class="font-medium" :class="TIPOS_DE_GARRAFON[envase.tipo]?.clase">
+                                                {{ TIPOS_DE_GARRAFON[envase.tipo]?.texto ?? envase.tipo }}
+                                            </p>
+                                            <p class="text-xs text-slate-500">
+                                                {{ envase.concepto }}
+                                                <span v-if="Number(envase.monto_cobrado) > 0" class="text-amber-700">
+                                                    · se le cobraron {{ quetzales(envase.monto_cobrado) }}
+                                                </span>
+                                            </p>
+                                        </td>
+                                        <td class="cifras py-3 pr-3 text-right font-medium text-agua-950">
+                                            {{ envase.cantidad > 0 ? '+' : '' }}{{ envase.cantidad }}
+                                        </td>
+                                        <td class="cifras py-3 text-right text-slate-600">{{ envase.saldo_nuevo }}</td>
                                     </tr>
                                 </tbody>
                             </table>
