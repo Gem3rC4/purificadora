@@ -58,6 +58,21 @@ export function fechaLarga(fecha) {
     return texto.charAt(0).toUpperCase() + texto.slice(1)
 }
 
+/**
+ * El día en que pasó algo, leído en la hora de aquí.
+ *
+ * El servidor manda el instante en UTC: cortarle los diez primeros
+ * caracteres daría el día siguiente para todo lo que pase después de las
+ * seis de la tarde.
+ */
+export function diaDe(fechaHora) {
+    if (!fechaHora) {
+        return null
+    }
+
+    return comoFecha(new Date(fechaHora))
+}
+
 export function horaCorta(fechaHora) {
     if (!fechaHora) {
         return null

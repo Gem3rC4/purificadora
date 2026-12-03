@@ -10,11 +10,14 @@ use App\Http\Controllers\Api\V1\EmpresaController;
 use App\Http\Controllers\Api\V1\GarrafonController;
 use App\Http\Controllers\Api\V1\GastoController;
 use App\Http\Controllers\Api\V1\InicioController;
+use App\Http\Controllers\Api\V1\InventarioController;
 use App\Http\Controllers\Api\V1\JornadaRutaController;
+use App\Http\Controllers\Api\V1\MiEmpresaController;
 use App\Http\Controllers\Api\V1\PedidoController;
 use App\Http\Controllers\Api\V1\ProductoController;
 use App\Http\Controllers\Api\V1\ReporteController;
 use App\Http\Controllers\Api\V1\RutaController;
+use App\Http\Controllers\Api\V1\UsuarioController;
 use App\Http\Controllers\Api\V1\VehiculoController;
 use App\Http\Controllers\Api\V1\VentaController;
 use Illuminate\Support\Facades\Route;
@@ -85,6 +88,19 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
 
         Route::get('clientes/{cliente}/estado-cuenta', [CreditoController::class, 'estadoCuenta'])
             ->name('clientes.estado-cuenta');
+
+        /*
+         * Inventario de planta: la bodega solo bajaba con las ventas y
+         * las cargas, así que hacía falta por dónde entrara lo producido.
+         */
+        Route::get('inventario/existencias', [InventarioController::class, 'existencias'])
+            ->name('inventario.existencias');
+
+        Route::get('inventario/resumen', [InventarioController::class, 'resumen'])
+            ->name('inventario.resumen');
+
+        Route::get('inventario/movimientos', [InventarioController::class, 'movimientos'])
+            ->name('inventario.movimientos');
 
         /*
          * Garrafones prestados. El repartidor también registra devoluciones:
@@ -158,6 +174,9 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
             Route::put('cobros/{cobro}/anular', [CobroController::class, 'anular'])
                 ->name('cobros.anular');
 
+            Route::post('inventario/movimientos', [InventarioController::class, 'store'])
+                ->name('inventario.movimientos.store');
+
             Route::apiResource('categorias-gasto', CategoriaGastoController::class)
                 ->only(['store', 'update', 'destroy'])
                 ->parameters(['categorias-gasto' => 'categoria']);
@@ -180,6 +199,21 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
 
             Route::get('reportes/resultado', [ReporteController::class, 'resultado'])
                 ->name('reportes.resultado');
+        });
+
+        /*
+         * Configuración de la purificadora. Las cuentas y los datos de la
+         * empresa son cosa del dueño, no del mostrador.
+         */
+        Route::middleware('rol:admin')->group(function () {
+            Route::apiResource('usuarios', UsuarioController::class)
+                ->parameters(['usuarios' => 'usuario']);
+
+            Route::put('usuarios/{usuario}/contrasena', [UsuarioController::class, 'cambiarContrasena'])
+                ->name('usuarios.contrasena');
+
+            Route::get('mi-empresa', [MiEmpresaController::class, 'show'])->name('mi-empresa.show');
+            Route::put('mi-empresa', [MiEmpresaController::class, 'update'])->name('mi-empresa.update');
         });
 
         // Reabrir un cuadre ya firmado es solo del dueño.

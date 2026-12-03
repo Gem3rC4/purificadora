@@ -1,7 +1,7 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
-import { api, mensajeDeError } from '../../lib/api'
+import { api, erroresDeValidacion, mensajeDeError } from '../../lib/api'
 import { usarSesion } from '../../almacenes/sesion'
 import { numero, quetzales } from '../../lib/formato'
 import EncabezadoPagina from '../../componentes/EncabezadoPagina.vue'
@@ -37,20 +37,71 @@ const TIPOS_DE_MOVIMIENTO = {
     ajuste: { texto: 'Ajuste', clase: 'text-slate-600' },
 }
 
+/*
+ * Los precios pactados: lo que hace que a un mayorista, a una tienda o a
+ * una oficina se le cobre distinto del precio de lista. Manda sobre el
+ * precio base del producto, y el repartidor lo ve ya resuelto.
+ */
+const precios = ref({ abierto: false, lista: [], guardando: false, error: '', guardado: false })
+const productos = ref([])
+
+function abrirPrecios() {
+    precios.value = {
+        abierto: true,
+        guardando: false,
+        error: '',
+        guardado: false,
+        lista: productos.value.map((producto) => ({
+            producto_id: producto.id,
+            nombre: producto.nombre,
+            precio_base: producto.precio_base,
+            // Vacío significa «cóbrele el precio de lista».
+            precio: cliente.value.precios_especiales
+                ?.find((pactado) => pactado.producto_id === producto.id)?.precio ?? '',
+        })),
+    }
+}
+
+async function guardarPrecios() {
+    precios.value.guardando = true
+    precios.value.error = ''
+    precios.value.guardado = false
+
+    try {
+        const { data } = await api.put(`/clientes/${route.params.id}/precios`, {
+            precios: precios.value.lista
+                .filter((fila) => fila.precio !== '' && fila.precio !== null)
+                .map((fila) => ({ producto_id: fila.producto_id, precio: Number(fila.precio) })),
+        })
+
+        cliente.value.precios_especiales = data.data.precios_especiales
+        precios.value.abierto = false
+        precios.value.guardado = true
+    } catch (e) {
+        const errores = erroresDeValidacion(e)
+        precios.value.error = Object.values(errores)[0]
+            ?? mensajeDeError(e, 'No se pudieron guardar los precios.')
+    } finally {
+        precios.value.guardando = false
+    }
+}
+
 async function cargar() {
     cargando.value = true
     error.value = ''
 
     try {
-        const [ficha, estadoCuenta, envases] = await Promise.all([
+        const [ficha, estadoCuenta, envases, catalogo] = await Promise.all([
             api.get(`/clientes/${route.params.id}`),
             api.get(`/clientes/${route.params.id}/estado-cuenta`),
             api.get(`/clientes/${route.params.id}/garrafones`, { params: { por_pagina: 15 } }),
+            api.get('/productos', { params: { solo_vendibles: 1 } }),
         ])
 
         cliente.value = ficha.data.data
         cuenta.value = estadoCuenta.data
         garrafones.value = envases.data.data
+        productos.value = catalogo.data.data
     } catch (e) {
         error.value = mensajeDeError(e, 'No se pudo cargar el cliente.')
     } finally {
@@ -190,18 +241,85 @@ onMounted(cargar)
                             </div>
                         </dl>
 
-                        <div v-if="cliente.precios_especiales?.length" class="mt-5 border-t border-slate-100 pt-4">
-                            <h3 class="mb-2 text-sm font-semibold text-agua-950">Precios pactados</h3>
-                            <ul class="flex flex-col gap-1 text-sm">
-                                <li
-                                    v-for="precio in cliente.precios_especiales"
-                                    :key="precio.producto_id"
-                                    class="flex justify-between gap-3"
+                        <div class="mt-5 border-t border-slate-100 pt-4">
+                            <header class="mb-2 flex items-baseline justify-between gap-3">
+                                <h3 class="text-sm font-semibold text-agua-950">Precios pactados</h3>
+                                <button
+                                    v-if="!sesion.esRepartidor && !precios.abierto"
+                                    type="button"
+                                    class="text-sm font-medium text-marca-600 hover:text-marca-700"
+                                    @click="abrirPrecios"
                                 >
-                                    <span class="text-slate-600">{{ precio.producto }}</span>
-                                    <span class="cifras font-semibold text-agua-950">{{ quetzales(precio.precio) }}</span>
-                                </li>
-                            </ul>
+                                    {{ cliente.precios_especiales?.length ? 'Cambiar' : 'Poner precios' }}
+                                </button>
+                            </header>
+
+                            <template v-if="!precios.abierto">
+                                <ul v-if="cliente.precios_especiales?.length" class="flex flex-col gap-1 text-sm">
+                                    <li
+                                        v-for="precio in cliente.precios_especiales"
+                                        :key="precio.producto_id"
+                                        class="flex justify-between gap-3"
+                                    >
+                                        <span class="text-slate-600">{{ precio.producto }}</span>
+                                        <span class="cifras font-semibold text-agua-950">{{ quetzales(precio.precio) }}</span>
+                                    </li>
+                                </ul>
+                                <p v-else class="text-sm text-slate-500">
+                                    Se le cobra el precio de lista.
+                                </p>
+                                <p v-if="precios.guardado" role="status" class="mt-2 text-sm text-emerald-700">
+                                    Precios guardados.
+                                </p>
+                            </template>
+
+                            <form v-else class="flex flex-col gap-3" @submit.prevent="guardarPrecios">
+                                <p class="text-sm text-slate-500">
+                                    Deje en blanco lo que se cobre al precio de lista.
+                                </p>
+
+                                <label
+                                    v-for="fila in precios.lista"
+                                    :key="fila.producto_id"
+                                    class="flex items-center justify-between gap-3 text-sm"
+                                >
+                                    <span class="min-w-0 flex-1">
+                                        <span class="block truncate text-agua-900">{{ fila.nombre }}</span>
+                                        <span class="block text-xs text-slate-500">
+                                            Lista: {{ quetzales(fila.precio_base) }}
+                                        </span>
+                                    </span>
+                                    <input
+                                        v-model="fila.precio"
+                                        type="number"
+                                        min="0"
+                                        step="0.01"
+                                        :placeholder="fila.precio_base"
+                                        class="w-24 rounded-lg border border-slate-300 px-3 py-2 text-right focus:border-marca-500 focus:ring-2 focus:ring-marca-200 focus:outline-none"
+                                    >
+                                </label>
+
+                                <p v-if="precios.error" role="alert" class="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
+                                    {{ precios.error }}
+                                </p>
+
+                                <div class="flex gap-2">
+                                    <button
+                                        type="submit"
+                                        :disabled="precios.guardando"
+                                        class="rounded-lg bg-marca-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-marca-700 disabled:opacity-60"
+                                    >
+                                        {{ precios.guardando ? 'Guardando…' : 'Guardar precios' }}
+                                    </button>
+                                    <button
+                                        type="button"
+                                        class="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-agua-900"
+                                        @click="precios.abierto = false"
+                                    >
+                                        Cancelar
+                                    </button>
+                                </div>
+                            </form>
                         </div>
                     </section>
 

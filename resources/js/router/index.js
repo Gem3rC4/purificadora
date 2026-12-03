@@ -27,6 +27,17 @@ const FormularioEmpleado = () => import('../paginas/empleados/FormularioEmpleado
 const FichaEmpleado = () => import('../paginas/empleados/FichaEmpleado.vue')
 const Reportes = () => import('../paginas/reportes/Reportes.vue')
 const Garrafones = () => import('../paginas/garrafones/Garrafones.vue')
+const Bodega = () => import('../paginas/inventario/Bodega.vue')
+const Kardex = () => import('../paginas/inventario/Kardex.vue')
+const Configuracion = () => import('../paginas/configuracion/Configuracion.vue')
+const MiEmpresa = () => import('../paginas/configuracion/MiEmpresa.vue')
+const ListaProductos = () => import('../paginas/configuracion/ListaProductos.vue')
+const FormularioProducto = () => import('../paginas/configuracion/FormularioProducto.vue')
+const CatalogoRutas = () => import('../paginas/configuracion/CatalogoRutas.vue')
+const FormularioRuta = () => import('../paginas/configuracion/FormularioRuta.vue')
+const Vehiculos = () => import('../paginas/configuracion/Vehiculos.vue')
+const ListaUsuarios = () => import('../paginas/configuracion/ListaUsuarios.vue')
+const FormularioUsuario = () => import('../paginas/configuracion/FormularioUsuario.vue')
 
 // La app del repartidor: su propia estructura, pensada para el celular.
 const MiRuta = () => import('../paginas/repartidor/MiRuta.vue')
@@ -35,11 +46,6 @@ const VentaRapida = () => import('../paginas/repartidor/VentaRapida.vue')
 const CobrarEnRuta = () => import('../paginas/repartidor/CobrarEnRuta.vue')
 const CierreEnRuta = () => import('../paginas/repartidor/CierreEnRuta.vue')
 const Pendientes = () => import('../paginas/repartidor/Pendientes.vue')
-
-/** Los módulos que todavía no tienen pantalla, pero sí lugar en el menú. */
-const modulosPendientes = [
-    ['configuracion', 'Configuración'],
-]
 
 const router = createRouter({
     history: createWebHistory(),
@@ -55,12 +61,6 @@ const router = createRouter({
             name: 'inicio',
             component: Inicio,
         },
-        ...modulosPendientes.map(([ruta, titulo]) => ({
-            path: `/${ruta}`,
-            name: ruta,
-            component: EnConstruccion,
-            props: { titulo },
-        })),
         {
             path: '/clientes',
             name: 'clientes',
@@ -194,6 +194,94 @@ const router = createRouter({
             name: 'garrafones',
             component: Garrafones,
         },
+        {
+            path: '/bodega',
+            name: 'bodega',
+            component: Bodega,
+            meta: { soloOficina: true },
+        },
+        {
+            path: '/bodega/movimientos',
+            name: 'movimientos-bodega',
+            component: Kardex,
+            meta: { soloOficina: true },
+        },
+        /*
+         * La configuración es cosa del dueño: aquí se pone lo que hace que
+         * el sistema sea de esta purificadora y no de otra.
+         */
+        {
+            path: '/configuracion',
+            name: 'configuracion',
+            component: Configuracion,
+            meta: { soloAdmin: true },
+        },
+        {
+            path: '/configuracion/empresa',
+            name: 'mi-empresa',
+            component: MiEmpresa,
+            meta: { soloAdmin: true },
+        },
+        {
+            path: '/configuracion/productos',
+            name: 'productos',
+            component: ListaProductos,
+            meta: { soloAdmin: true },
+        },
+        {
+            path: '/configuracion/productos/nuevo',
+            name: 'producto-nuevo',
+            component: FormularioProducto,
+            meta: { soloAdmin: true },
+        },
+        {
+            path: '/configuracion/productos/:id(\\d+)/editar',
+            name: 'producto-editar',
+            component: FormularioProducto,
+            meta: { soloAdmin: true },
+        },
+        {
+            path: '/configuracion/rutas',
+            name: 'catalogo-rutas',
+            component: CatalogoRutas,
+            meta: { soloAdmin: true },
+        },
+        {
+            path: '/configuracion/rutas/nueva',
+            name: 'ruta-nueva',
+            component: FormularioRuta,
+            meta: { soloAdmin: true },
+        },
+        {
+            path: '/configuracion/rutas/:id(\\d+)/editar',
+            name: 'ruta-editar',
+            component: FormularioRuta,
+            meta: { soloAdmin: true },
+        },
+        {
+            path: '/configuracion/vehiculos',
+            name: 'vehiculos',
+            component: Vehiculos,
+            meta: { soloAdmin: true },
+        },
+        {
+            path: '/configuracion/usuarios',
+            name: 'usuarios',
+            component: ListaUsuarios,
+            meta: { soloAdmin: true },
+        },
+        {
+            path: '/configuracion/usuarios/nuevo',
+            name: 'usuario-nuevo',
+            component: FormularioUsuario,
+            meta: { soloAdmin: true },
+        },
+        {
+            path: '/configuracion/usuarios/:id(\\d+)/editar',
+            name: 'usuario-editar',
+            component: FormularioUsuario,
+            meta: { soloAdmin: true },
+        },
         /*
          * Todo lo que cuelga de /ruta usa la estructura del celular. El
          * repartidor entra aquí y no sale.
@@ -265,6 +353,15 @@ router.beforeEach(async (destino) => {
     // Dar de alta y corregir es trabajo de oficina, no de ruta.
     if (destino.meta.soloOficina && sesion.esRepartidor) {
         return { name: 'clientes' }
+    }
+
+    /*
+     * Configurar la purificadora —precios, cuentas, sus datos— es del
+     * dueño. Sin esto, quien atiende el mostrador podría cambiarse el rol
+     * escribiendo la dirección a mano.
+     */
+    if (destino.meta.soloAdmin && !sesion.esAdmin) {
+        return { name: sesion.esRepartidor ? 'mi-ruta' : 'inicio' }
     }
 
     return true

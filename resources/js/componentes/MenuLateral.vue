@@ -22,6 +22,7 @@ const SECCIONES = [
     { ruta: '/rutas', nombre: 'Rutas y repartidores', icono: 'camion' },
     { ruta: '/clientes', nombre: 'Clientes', icono: 'personas' },
     { ruta: '/garrafones', nombre: 'Garrafones', icono: 'gota' },
+    { ruta: '/bodega', nombre: 'Bodega', icono: 'caja', roles: ['admin', 'superadmin', 'operador'] },
     { ruta: '/creditos', nombre: 'Créditos y cobros', icono: 'cartera' },
     { ruta: '/empleados', nombre: 'Empleados', icono: 'credencial', roles: ['admin', 'superadmin'] },
     { ruta: '/gastos', nombre: 'Gastos', icono: 'dinero', roles: ['admin', 'superadmin', 'operador'] },
