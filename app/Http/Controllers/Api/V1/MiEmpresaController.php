@@ -23,7 +23,21 @@ class MiEmpresaController extends Controller
     public function update(GuardarMiEmpresaRequest $request): EmpresaResource
     {
         $empresa = $this->suEmpresa($request);
-        $empresa->update($request->validated());
+        $datos = $request->validated();
+
+        // El depósito del envase no es columna de la tabla: es un ajuste
+        // libre, porque hay purificadoras que no cobran garantía.
+        $deposito = $datos['deposito_por_garrafon'] ?? null;
+        unset($datos['deposito_por_garrafon']);
+
+        $empresa->update($datos);
+
+        if ($request->has('deposito_por_garrafon')) {
+            $empresa->guardarConfig(
+                'deposito_por_garrafon',
+                (float) $deposito > 0 ? number_format((float) $deposito, 2, '.', '') : null,
+            );
+        }
 
         return new EmpresaResource($empresa->fresh());
     }

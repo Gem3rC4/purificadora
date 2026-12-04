@@ -9,7 +9,9 @@ use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Validation\Rules\Password;
 use Illuminate\Validation\ValidationException;
+use Laravel\Sanctum\PersonalAccessToken;
 
 class AuthController extends Controller
 {
@@ -58,6 +60,51 @@ class AuthController extends Controller
     public function perfil(Request $request): UsuarioResource
     {
         return new UsuarioResource($request->user()->load('empresa', 'empleado'));
+    }
+
+    /**
+     * Cambiar uno mismo su contraseña.
+     *
+     * Hasta ahora solo el dueño podía cambiar contraseñas, y de las de
+     * otros: un repartidor que sospechara que alguien le vio la suya
+     * tenía que ir a pedírselo. Se exige la actual para que un celular
+     * prestado y desbloqueado no sirva para quedarse con la cuenta.
+     */
+    public function cambiarMiContrasena(Request $request): JsonResponse
+    {
+        $validado = $request->validate([
+            'actual' => ['required', 'string'],
+            'password' => ['required', 'confirmed', Password::min(8), 'different:actual'],
+        ]);
+
+        $usuario = $request->user();
+
+        if (! Hash::check($validado['actual'], $usuario->password)) {
+            throw ValidationException::withMessages([
+                'actual' => ['Esa no es su contraseña actual.'],
+            ]);
+        }
+
+        $usuario->update(['password' => $validado['password']]);
+
+        /*
+         * Se cierran las demás sesiones y se deja viva la de aquí: si la
+         * cambió porque alguien se la vio, de nada serviría dejarle el
+         * token abierto en el otro teléfono.
+         *
+         * Puede no haber token con el que comparar —una sesión de
+         * prueba, o una por cookie—, y entonces se cierran todas.
+         */
+        $enUso = $usuario->currentAccessToken();
+        $idEnUso = $enUso instanceof PersonalAccessToken ? $enUso->getKey() : null;
+
+        $usuario->tokens()
+            ->when($idEnUso, fn ($consulta) => $consulta->whereKeyNot($idEnUso))
+            ->delete();
+
+        return response()->json([
+            'mensaje' => 'Contraseña cambiada. Las sesiones de otros aparatos quedaron cerradas.',
+        ]);
     }
 
     /** Cierra la sesión actual sin tocar los tokens de otros dispositivos. */

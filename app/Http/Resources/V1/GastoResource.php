@@ -24,6 +24,7 @@ class GastoResource extends JsonResource
             'numero_comprobante' => $this->numero_comprobante,
             'proveedor' => $this->proveedor,
             'forma_pago' => $this->forma_pago,
+            'pagado_de_caja' => $this->pagado_de_caja,
             'nota' => $this->nota,
             'jornada_ruta_id' => $this->jornada_ruta_id,
 

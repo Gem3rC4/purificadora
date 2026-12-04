@@ -362,6 +362,13 @@ onMounted(cargar)
                                 <dt class="text-slate-600">Cobros de créditos anteriores</dt>
                                 <dd class="cifras font-bold text-agua-950">{{ quetzales(jornada.dinero.cobros) }}</dd>
                             </div>
+                            <div
+                                v-if="Number(jornada.dinero.depositos) !== 0"
+                                class="flex justify-between gap-3 border-b border-slate-100 pb-3"
+                            >
+                                <dt class="text-slate-600">Depósitos de envase cobrados</dt>
+                                <dd class="cifras font-bold text-agua-950">{{ quetzales(jornada.dinero.depositos) }}</dd>
+                            </div>
                             <div class="flex justify-between gap-3 border-b border-slate-100 pb-3">
                                 <dt class="text-slate-600">Gastos en ruta con comprobante</dt>
                                 <dd class="cifras font-bold text-agua-950">−{{ quetzales(jornada.dinero.gastos) }}</dd>

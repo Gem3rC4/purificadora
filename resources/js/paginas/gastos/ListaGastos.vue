@@ -24,6 +24,13 @@ const desde = ref(primeroDelMes)
 const hasta = ref(hoy())
 const categoriaId = ref('')
 const soloDeRuta = ref(false)
+const buscar = ref('')
+
+/*
+ * El buscador espera a que la persona termine de escribir: sin esto se
+ * manda una consulta por cada letra.
+ */
+let temporizador = null
 
 const borrandoId = ref(null)
 const guardando = ref(false)
@@ -40,6 +47,7 @@ async function cargar() {
                 hasta: hasta.value || undefined,
                 categoria_gasto_id: categoriaId.value || undefined,
                 solo_de_ruta: soloDeRuta.value || undefined,
+                buscar: buscar.value.trim() || undefined,
                 page: pagina.value,
             },
         })
@@ -66,6 +74,15 @@ async function cargarCategorias() {
 watch([desde, hasta, categoriaId, soloDeRuta], () => {
     pagina.value = 1
     cargar()
+})
+
+watch(buscar, () => {
+    clearTimeout(temporizador)
+
+    temporizador = setTimeout(() => {
+        pagina.value = 1
+        cargar()
+    }, 300)
 })
 
 const sumaEnPantalla = computed(() =>
@@ -138,6 +155,16 @@ onMounted(() => {
                     <input v-model="soloDeRuta" type="checkbox" class="size-4 rounded border-slate-300 text-marca-600 focus:ring-marca-300">
                     <span class="text-slate-700">Solo los de ruta</span>
                 </label>
+                <div class="flex min-w-[14rem] flex-1 flex-col gap-1">
+                    <label for="buscar" class="text-xs font-medium text-slate-500">Buscar</label>
+                    <input
+                        id="buscar"
+                        v-model="buscar"
+                        type="search"
+                        placeholder="El recibo de la gasolinera…"
+                        class="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm focus:border-marca-500 focus:ring-2 focus:ring-marca-200 focus:outline-none"
+                    >
+                </div>
             </div>
         </section>
 

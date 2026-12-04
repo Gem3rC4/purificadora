@@ -42,6 +42,18 @@ const APARTADOS = [
         detalle: 'Quién entra al sistema y qué puede hacer. Aquí se dan de alta.',
     },
     {
+        ruta: '/configuracion/bitacora',
+        icono: 'lista',
+        nombre: 'Bitácora',
+        detalle: 'Quién cambió qué y cuándo: precios, cuentas, clientes.',
+    },
+    {
+        ruta: '/mi-cuenta',
+        icono: 'credencial',
+        nombre: 'Mi cuenta',
+        detalle: 'Cambiar su propia contraseña.',
+    },
+    {
         ruta: '/gastos/categorias',
         icono: 'dinero',
         nombre: 'Categorías de gasto',

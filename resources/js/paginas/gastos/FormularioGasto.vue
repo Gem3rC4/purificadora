@@ -37,10 +37,19 @@ const formulario = reactive({
     numero_comprobante: '',
     proveedor: '',
     forma_pago: 'efectivo',
+    pagado_de_caja: false,
     nota: '',
 })
 
 const esDeRuta = computed(() => Boolean(formulario.jornada_ruta_id))
+
+// Una transferencia no saca dinero de la gaveta, y lo de la ruta lo
+// cuadra el repartidor: en ninguno de los dos casos toca la caja.
+watch([() => formulario.forma_pago, () => formulario.jornada_ruta_id], () => {
+    if (formulario.forma_pago !== 'efectivo' || formulario.jornada_ruta_id) {
+        formulario.pagado_de_caja = false
+    }
+})
 
 // Sin comprobante no se le descuenta al repartidor: conviene decirlo al
 // momento de marcar la casilla, no al cuadrar.
@@ -83,6 +92,7 @@ async function cargar() {
                 numero_comprobante: gasto.numero_comprobante ?? '',
                 proveedor: gasto.proveedor ?? '',
                 forma_pago: gasto.forma_pago,
+                pagado_de_caja: gasto.pagado_de_caja ?? false,
                 nota: gasto.nota ?? '',
             })
         }
@@ -186,6 +196,24 @@ onMounted(cargar)
                                     </select>
                                 </template>
                             </Campo>
+
+                            <label
+                                v-if="formulario.forma_pago === 'efectivo' && !esDeRuta"
+                                class="flex items-start gap-3 sm:col-span-2"
+                            >
+                                <input
+                                    v-model="formulario.pagado_de_caja"
+                                    type="checkbox"
+                                    class="mt-0.5 size-4 rounded border-slate-300 text-marca-600 focus:ring-marca-300"
+                                >
+                                <span>
+                                    <span class="font-medium text-agua-900">Se pagó de la caja del mostrador</span>
+                                    <span class="block text-sm text-slate-500">
+                                        Márquelo solo si el dinero salió de la gaveta. El recibo de la luz
+                                        que se paga en el banco no va aquí: aparecería como faltante.
+                                    </span>
+                                </span>
+                            </label>
                         </div>
                     </section>
 

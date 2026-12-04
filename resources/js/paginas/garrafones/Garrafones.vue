@@ -37,6 +37,11 @@ const movimiento = reactive({
     concepto: '',
     cobrar_al_cliente: false,
     precio_envase: '',
+    // El dinero del envase: lo que el cliente deja en garantía.
+    cobrar_deposito: false,
+    devolver_deposito: false,
+    usar_deposito: false,
+    monto_deposito: '',
 })
 const guardando = ref(false)
 const errores = ref({})
@@ -44,12 +49,15 @@ const errorDeAccion = ref('')
 
 const TIPOS = {
     devolucion: 'Devolvió vacíos',
+    prestamo: 'Se le dejaron garrafones',
     perdida: 'Se dan por perdidos',
     ajuste: 'Corregir el conteo',
 }
 
 const esAjuste = computed(() => movimiento.tipo === 'ajuste')
 const esPerdida = computed(() => movimiento.tipo === 'perdida')
+const esPrestamo = computed(() => movimiento.tipo === 'prestamo')
+const esDevolucion = computed(() => movimiento.tipo === 'devolucion')
 
 async function cargar() {
     cargando.value = true
@@ -113,6 +121,10 @@ function abrir(cliente) {
         concepto: '',
         cobrar_al_cliente: false,
         precio_envase: '',
+        cobrar_deposito: false,
+        devolver_deposito: false,
+        usar_deposito: false,
+        monto_deposito: '',
     })
     errores.value = {}
     errorDeAccion.value = ''
@@ -131,6 +143,11 @@ async function registrar(cliente) {
             concepto: movimiento.concepto || null,
             cobrar_al_cliente: esPerdida.value ? movimiento.cobrar_al_cliente : false,
             precio_envase: movimiento.cobrar_al_cliente ? Number(movimiento.precio_envase) : null,
+            cobrar_deposito: esPrestamo.value ? movimiento.cobrar_deposito : false,
+            devolver_deposito: esDevolucion.value ? movimiento.devolver_deposito : false,
+            usar_deposito: esPerdida.value ? movimiento.usar_deposito : false,
+            // Si no se dice cuánto, se usa la tarifa de la purificadora.
+            monto_deposito: movimiento.monto_deposito ? Number(movimiento.monto_deposito) : null,
         })
 
         abierto.value = null
@@ -183,7 +200,7 @@ onMounted(() => {
 
         <Estado :cargando="cargando && !resumen" :error="error" texto-cargando="Contando garrafones…" @reintentar="cargar">
             <template v-if="resumen">
-                <section class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                <section class="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
                     <TarjetaIndicador
                         titulo="Prestados"
                         :valor="numero(resumen.prestados)"
@@ -202,6 +219,17 @@ onMounted(() => {
                         :valor="numero(flujo.devueltos)"
                         :nota="`Salieron ${numero(flujo.prestados)}`"
                         :tono="flujo.devueltos >= flujo.prestados ? 'bien' : 'normal'"
+                    />
+                    <!--
+                        El depósito es dinero de los clientes que está en la
+                        caja de uno: si mañana todos entregaran sus envases,
+                        esto es lo que habría que devolverles.
+                    -->
+                    <TarjetaIndicador
+                        v-if="Number(resumen.deposito_en_garantia) > 0"
+                        titulo="En garantía"
+                        :valor="quetzales(resumen.deposito_en_garantia)"
+                        nota="Depósitos que habría que devolver"
                     />
                     <TarjetaIndicador
                         titulo="Dados por perdidos"
@@ -260,6 +288,7 @@ onMounted(() => {
                                         <th class="pb-3 pr-3 font-medium">Teléfono</th>
                                         <th class="pb-3 pr-3 font-medium">Ruta</th>
                                         <th class="pb-3 pr-3 text-right font-medium">Tiene</th>
+                                        <th class="pb-3 pr-3 text-right font-medium">En garantía</th>
                                         <th class="pb-3 pr-3 font-medium">Último movimiento</th>
                                         <th class="pb-3 font-medium"><span class="sr-only">Acciones</span></th>
                                     </tr>
@@ -288,6 +317,11 @@ onMounted(() => {
                                             <td class="cifras py-3 pr-3 text-right text-lg font-bold text-agua-950">
                                                 {{ cliente.garrafones_prestados }}
                                             </td>
+                                            <td class="cifras py-3 pr-3 text-right text-slate-700">
+                                                {{ Number(cliente.deposito_en_garantia) > 0
+                                                    ? quetzales(cliente.deposito_en_garantia)
+                                                    : '—' }}
+                                            </td>
                                             <td class="py-3 pr-3">
                                                 <span :class="antiguedad(cliente).clase">{{ antiguedad(cliente).texto }}</span>
                                             </td>
@@ -303,7 +337,7 @@ onMounted(() => {
                                         </tr>
 
                                         <tr v-if="abierto === cliente.id">
-                                            <td colspan="6" class="bg-slate-50 px-3 py-4">
+                                            <td colspan="7" class="bg-slate-50 px-3 py-4">
                                                 <form class="flex flex-col gap-3" @submit.prevent="registrar(cliente)">
                                                     <div class="flex flex-wrap items-end gap-3">
                                                         <div class="flex flex-col gap-1.5">
@@ -330,7 +364,7 @@ onMounted(() => {
                                                                 v-model="movimiento.cantidad"
                                                                 type="number"
                                                                 :min="esAjuste ? undefined : 1"
-                                                                :max="esAjuste ? undefined : cliente.garrafones_prestados"
+                                                                :max="esAjuste || esPrestamo ? undefined : cliente.garrafones_prestados"
                                                                 required
                                                                 class="w-28 rounded-lg border border-slate-300 px-3 py-2 text-right text-sm focus:border-marca-500 focus:ring-2 focus:ring-marca-200 focus:outline-none"
                                                             >
@@ -358,6 +392,56 @@ onMounted(() => {
                                                                     required
                                                                     placeholder="45.00"
                                                                     class="w-28 rounded-lg border border-slate-300 px-3 py-2 text-right text-sm focus:border-marca-500 focus:ring-2 focus:ring-marca-200 focus:outline-none"
+                                                                >
+                                                            </div>
+                                                        </div>
+
+                                                        <!--
+                                                            El dinero del envase. Se enseña como una
+                                                            casilla porque hay purificadoras que no
+                                                            cobran garantía, y entonces nada de esto
+                                                            estorba.
+                                                        -->
+                                                        <div v-if="esPrestamo || esDevolucion || esPerdida" class="flex items-end gap-3">
+                                                            <label class="flex items-center gap-2 py-2 text-sm">
+                                                                <input
+                                                                    v-if="esPrestamo"
+                                                                    v-model="movimiento.cobrar_deposito"
+                                                                    type="checkbox"
+                                                                    class="size-4 rounded border-slate-300 text-marca-600 focus:ring-marca-300"
+                                                                >
+                                                                <input
+                                                                    v-else-if="esDevolucion"
+                                                                    v-model="movimiento.devolver_deposito"
+                                                                    type="checkbox"
+                                                                    class="size-4 rounded border-slate-300 text-marca-600 focus:ring-marca-300"
+                                                                >
+                                                                <input
+                                                                    v-else
+                                                                    v-model="movimiento.usar_deposito"
+                                                                    type="checkbox"
+                                                                    class="size-4 rounded border-slate-300 text-marca-600 focus:ring-marca-300"
+                                                                >
+                                                                <span class="text-slate-700">
+                                                                    {{ esPrestamo ? 'Dejó depósito' : (esDevolucion ? 'Devolverle el depósito' : 'Cubrir con su depósito') }}
+                                                                </span>
+                                                            </label>
+
+                                                            <div
+                                                                v-if="movimiento.cobrar_deposito || movimiento.devolver_deposito || movimiento.usar_deposito"
+                                                                class="flex flex-col gap-1.5"
+                                                            >
+                                                                <label :for="`dep-${cliente.id}`" class="text-sm font-medium text-agua-900">
+                                                                    Cuánto
+                                                                </label>
+                                                                <input
+                                                                    :id="`dep-${cliente.id}`"
+                                                                    v-model="movimiento.monto_deposito"
+                                                                    type="number"
+                                                                    min="0.01"
+                                                                    step="0.01"
+                                                                    placeholder="Lo de siempre"
+                                                                    class="w-32 rounded-lg border border-slate-300 px-3 py-2 text-right text-sm focus:border-marca-500 focus:ring-2 focus:ring-marca-200 focus:outline-none"
                                                                 >
                                                             </div>
                                                         </div>

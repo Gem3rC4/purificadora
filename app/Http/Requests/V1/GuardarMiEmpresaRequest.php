@@ -26,6 +26,8 @@ class GuardarMiEmpresaRequest extends FormRequest
             'municipio' => ['nullable', 'string', 'max:255'],
             'departamento' => ['nullable', 'string', 'max:255'],
             'simbolo_moneda' => ['nullable', 'string', 'max:5'],
+            // Lo que se le cobra al cliente en garantía por cada envase.
+            'deposito_por_garrafon' => ['nullable', 'numeric', 'min:0', 'max:9999'],
         ];
     }
 
@@ -38,6 +40,7 @@ class GuardarMiEmpresaRequest extends FormRequest
             'nombre' => 'el nombre de la purificadora',
             'nombre_comercial' => 'el nombre comercial',
             'simbolo_moneda' => 'el símbolo de la moneda',
+            'deposito_por_garrafon' => 'el depósito por garrafón',
         ];
     }
 }

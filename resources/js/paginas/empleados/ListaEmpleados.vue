@@ -56,6 +56,13 @@ onMounted(cargar)
         <EncabezadoPagina titulo="Empleados" descripcion="Quiénes trabajan y qué se les descuenta.">
             <template #acciones>
                 <RouterLink
+                    v-if="sesion.esAdmin"
+                    to="/empleados/planilla"
+                    class="rounded-xl border border-slate-200 px-5 py-3 text-sm font-semibold text-agua-900 transition hover:border-marca-300"
+                >
+                    Planilla
+                </RouterLink>
+                <RouterLink
                     to="/empleados/nuevo"
                     class="rounded-xl bg-marca-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-marca-700"
                 >

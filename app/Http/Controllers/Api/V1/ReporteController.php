@@ -5,8 +5,10 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\V1\EmpresaResource;
 use App\Http\Resources\V1\GastoResource;
+use App\Models\Cliente;
 use App\Models\Cobro;
 use App\Models\Gasto;
+use App\Models\MovimientoGarrafon;
 use App\Models\Venta;
 use App\Models\VentaItem;
 use Illuminate\Database\Eloquent\Builder;
@@ -67,6 +69,16 @@ class ReporteController extends Controller
             ->whereDate('fecha_hora', '<=', $hasta)
             ->sum('monto'), 2);
 
+        // El depósito del envase no es venta: es dinero del cliente que
+        // está en la caja de uno. Entra y sale de la caja, pero no entra
+        // en la ganancia.
+        $depositos = fn () => MovimientoGarrafon::query()
+            ->whereDate('fecha_hora', '>=', $desde)
+            ->whereDate('fecha_hora', '<=', $hasta);
+
+        $depositoRecibido = round((float) $depositos()->where('monto_deposito', '>', 0)->sum('monto_deposito'), 2);
+        $depositoDevuelto = round(abs((float) $depositos()->where('monto_deposito', '<', 0)->sum('monto_deposito')), 2);
+
         $margen = round($ingresos - $costo, 2);
 
         return response()->json([
@@ -119,9 +131,22 @@ class ReporteController extends Controller
             'dinero' => [
                 'entro_de_contado' => $contado,
                 'entro_de_cobros' => $cobrado,
-                'entro_en_total' => round($contado + $cobrado, 2),
+                'entro_de_depositos' => $depositoRecibido,
+                'entro_en_total' => round($contado + $cobrado + $depositoRecibido, 2),
                 'salio_en_gastos' => $totalGastos,
-                'quedo_en_caja' => round($contado + $cobrado - $totalGastos, 2),
+                'salio_en_depositos' => $depositoDevuelto,
+                'quedo_en_caja' => round(
+                    $contado + $cobrado + $depositoRecibido - $totalGastos - $depositoDevuelto,
+                    2,
+                ),
+            ],
+
+            'depositos' => [
+                'recibido' => $depositoRecibido,
+                'devuelto' => $depositoDevuelto,
+                // Lo que habría que devolver si hoy todos entregaran sus
+                // garrafones: es deuda, no ganancia.
+                'en_garantia' => round((float) Cliente::sum('deposito_en_garantia'), 2),
             ],
 
             'resultado' => [
@@ -201,6 +226,16 @@ class ReporteController extends Controller
                 'categoria' => $fila->categoria,
                 'total' => round((float) $fila->total, 2),
             ]);
+
+        // El depósito del envase no es venta: es dinero del cliente que
+        // está en la caja de uno. Entra y sale de la caja, pero no entra
+        // en la ganancia.
+        $depositos = fn () => MovimientoGarrafon::query()
+            ->whereDate('fecha_hora', '>=', $desde)
+            ->whereDate('fecha_hora', '<=', $hasta);
+
+        $depositoRecibido = round((float) $depositos()->where('monto_deposito', '>', 0)->sum('monto_deposito'), 2);
+        $depositoDevuelto = round(abs((float) $depositos()->where('monto_deposito', '<', 0)->sum('monto_deposito')), 2);
 
         $margen = round($ingresos - $costo, 2);
 

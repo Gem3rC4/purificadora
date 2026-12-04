@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\V1\RegistrarCobroRequest;
 use App\Http\Resources\V1\CobroResource;
 use App\Models\Cobro;
+use App\Services\Caja\ExigirCajaAbierta;
 use App\Services\Creditos\AnularCobro;
 use App\Services\Creditos\RegistrarCobro;
 use Illuminate\Http\JsonResponse;
@@ -46,9 +47,17 @@ class CobroController extends Controller
         return CobroResource::collection($cobros);
     }
 
-    public function store(RegistrarCobroRequest $request, RegistrarCobro $registrarCobro): JsonResponse
-    {
+    public function store(
+        RegistrarCobroRequest $request,
+        RegistrarCobro $registrarCobro,
+        ExigirCajaAbierta $exigirCajaAbierta,
+    ): JsonResponse {
         $datos = $request->validated();
+
+        // Un cobro en el mostrador es dinero que entra a la gaveta.
+        if (blank($datos['jornada_ruta_id'] ?? null)) {
+            $exigirCajaAbierta(today()->toDateString());
+        }
 
         $yaExistia = ! empty($datos['uuid']) && Cobro::where('uuid', $datos['uuid'])->exists();
 

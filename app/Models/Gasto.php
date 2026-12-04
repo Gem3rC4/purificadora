@@ -23,6 +23,7 @@ class Gasto extends Model
             'fecha' => 'date',
             'monto' => 'decimal:2',
             'con_comprobante' => 'boolean',
+            'pagado_de_caja' => 'boolean',
         ];
     }
 

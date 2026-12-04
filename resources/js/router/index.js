@@ -30,6 +30,10 @@ const Corte = () => import('../paginas/reportes/Corte.vue')
 const Garrafones = () => import('../paginas/garrafones/Garrafones.vue')
 const Bodega = () => import('../paginas/inventario/Bodega.vue')
 const Kardex = () => import('../paginas/inventario/Kardex.vue')
+const MiCuenta = () => import('../paginas/MiCuenta.vue')
+const CajaDePlanta = () => import('../paginas/caja/CajaDePlanta.vue')
+const Planilla = () => import('../paginas/empleados/Planilla.vue')
+const Bitacora = () => import('../paginas/configuracion/Bitacora.vue')
 const Configuracion = () => import('../paginas/configuracion/Configuracion.vue')
 const MiEmpresa = () => import('../paginas/configuracion/MiEmpresa.vue')
 const ListaProductos = () => import('../paginas/configuracion/ListaProductos.vue')
@@ -61,6 +65,18 @@ const router = createRouter({
             path: '/',
             name: 'inicio',
             component: Inicio,
+        },
+        {
+            // Cada quien ve y cambia lo suyo, sea del puesto que sea.
+            path: '/mi-cuenta',
+            name: 'mi-cuenta',
+            component: MiCuenta,
+        },
+        {
+            path: '/caja',
+            name: 'caja',
+            component: CajaDePlanta,
+            meta: { soloOficina: true },
         },
         {
             path: '/clientes',
@@ -167,6 +183,12 @@ const router = createRouter({
             path: '/empleados',
             name: 'empleados',
             component: ListaEmpleados,
+        },
+        {
+            path: '/empleados/planilla',
+            name: 'planilla',
+            component: Planilla,
+            meta: { soloAdmin: true },
         },
         {
             path: '/empleados/nuevo',
@@ -328,6 +350,12 @@ const router = createRouter({
             name: 'pendientes',
             component: Pendientes,
             meta: { repartidor: true },
+        },
+        {
+            path: '/configuracion/bitacora',
+            name: 'bitacora',
+            component: Bitacora,
+            meta: { soloAdmin: true },
         },
         {
             path: '/:pathMatch(.*)*',

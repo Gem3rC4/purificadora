@@ -18,6 +18,7 @@ const hasta = ref(hoy())
 const canal = ref('')
 const formaPago = ref('')
 const incluirAnuladas = ref(false)
+const buscar = ref('')
 
 const FORMAS = { contado: 'Contado', credito: 'Crédito', mixto: 'Mixto' }
 
@@ -33,6 +34,7 @@ async function cargar() {
                 canal: canal.value || undefined,
                 forma_pago: formaPago.value || undefined,
                 incluir_anuladas: incluirAnuladas.value || undefined,
+                buscar: buscar.value.trim() || undefined,
                 page: pagina.value,
             },
         })
@@ -50,6 +52,21 @@ async function cargar() {
 watch([desde, hasta, canal, formaPago, incluirAnuladas], () => {
     pagina.value = 1
     cargar()
+})
+
+/*
+ * El buscador espera a que la persona termine de escribir: sin esto se
+ * manda una consulta por cada letra.
+ */
+let temporizador = null
+
+watch(buscar, () => {
+    clearTimeout(temporizador)
+
+    temporizador = setTimeout(() => {
+        pagina.value = 1
+        cargar()
+    }, 300)
 })
 
 /** Lo vendido en el periodo, sin contar lo anulado. */
@@ -103,6 +120,16 @@ onMounted(cargar)
                     <input v-model="incluirAnuladas" type="checkbox" class="size-4 rounded border-slate-300 text-marca-600 focus:ring-marca-300">
                     <span class="text-slate-700">Incluir anuladas</span>
                 </label>
+                <div class="flex min-w-[14rem] flex-1 flex-col gap-1">
+                    <label for="buscar" class="text-xs font-medium text-slate-500">Buscar</label>
+                    <input
+                        id="buscar"
+                        v-model="buscar"
+                        type="search"
+                        placeholder="Doña Marta, VTA-0012…"
+                        class="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm focus:border-marca-500 focus:ring-2 focus:ring-marca-200 focus:outline-none"
+                    >
+                </div>
             </div>
         </section>
 

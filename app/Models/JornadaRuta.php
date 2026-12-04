@@ -46,6 +46,7 @@ class JornadaRuta extends Model
             'monto_ventas_credito' => 'decimal:2',
             'monto_cobros' => 'decimal:2',
             'monto_gastos' => 'decimal:2',
+            'monto_depositos' => 'decimal:2',
             'monto_debe_entregar' => 'decimal:2',
             'monto_entregado' => 'decimal:2',
             'faltante' => 'decimal:2',

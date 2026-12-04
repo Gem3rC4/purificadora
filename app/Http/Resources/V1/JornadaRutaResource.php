@@ -60,6 +60,7 @@ class JornadaRutaResource extends JsonResource
                 'ventas_credito' => $this->monto_ventas_credito,
                 'cobros' => $this->monto_cobros,
                 'gastos' => $this->monto_gastos,
+                'depositos' => $this->monto_depositos,
                 'debe_entregar' => $this->monto_debe_entregar,
                 'entregado' => $this->monto_entregado,
                 'faltante' => $this->faltante,

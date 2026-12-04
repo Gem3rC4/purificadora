@@ -52,6 +52,8 @@ class GuardarGastoRequest extends FormRequest
             ],
             'proveedor' => ['nullable', 'string', 'max:255'],
             'forma_pago' => ['nullable', Rule::in(['efectivo', 'transferencia', 'credito'])],
+            // Si salió de la gaveta del mostrador, entra en el corte de caja.
+            'pagado_de_caja' => ['boolean'],
             'nota' => ['nullable', 'string', 'max:1000'],
         ];
     }

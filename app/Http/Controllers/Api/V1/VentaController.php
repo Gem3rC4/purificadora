@@ -7,9 +7,11 @@ use App\Http\Requests\V1\AnularVentaRequest;
 use App\Http\Requests\V1\RegistrarVentaRequest;
 use App\Http\Resources\V1\VentaResource;
 use App\Models\Venta;
+use App\Services\Caja\ExigirCajaAbierta;
 use App\Services\Ventas\AnularVenta;
 use App\Services\Ventas\DatosVenta;
 use App\Services\Ventas\RegistrarVenta;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
@@ -32,11 +34,13 @@ class VentaController extends Controller
                 Venta::PAGO_MIXTO,
             ])],
             'incluir_anuladas' => ['nullable', 'boolean'],
+            'buscar' => ['nullable', 'string', 'max:100'],
             'por_pagina' => ['nullable', 'integer', 'min:1', 'max:200'],
         ]);
 
         $ventas = Venta::query()
             ->with(['cliente', 'items.producto'])
+            ->when($validado['buscar'] ?? null, fn ($q, $texto) => $this->buscar($q, $texto))
             ->when($validado['desde'] ?? null, fn ($q, $d) => $q->whereDate('fecha_hora', '>=', $d))
             ->when($validado['hasta'] ?? null, fn ($q, $h) => $q->whereDate('fecha_hora', '<=', $h))
             ->when($validado['cliente_id'] ?? null, fn ($q, $id) => $q->where('cliente_id', $id))
@@ -52,13 +56,43 @@ class VentaController extends Controller
     }
 
     /**
+     * Buscar «la venta de doña Marta» o un número de venta suelto.
+     *
+     * Se busca por número y por nombre del cliente: son los dos datos
+     * con los que la gente pregunta en el mostrador.
+     *
+     * @param  Builder<Venta>  $consulta
+     */
+    private function buscar($consulta, string $texto): void
+    {
+        $patron = '%'.trim($texto).'%';
+
+        $consulta->where(function ($q) use ($patron) {
+            $q->where('numero', 'ilike', $patron)
+                ->orWhereHas('cliente', fn ($c) => $c->whereRaw(
+                    'unaccent(nombre) ilike unaccent(?)',
+                    [$patron],
+                ));
+        });
+    }
+
+    /**
      * Registra la venta. Si llega un uuid que ya existe (la app del
      * repartidor reintentando tras recuperar señal), devuelve la venta que
      * ya estaba guardada en vez de duplicarla.
      */
-    public function store(RegistrarVentaRequest $request, RegistrarVenta $registrarVenta): JsonResponse
-    {
+    public function store(
+        RegistrarVentaRequest $request,
+        RegistrarVenta $registrarVenta,
+        ExigirCajaAbierta $exigirCajaAbierta,
+    ): JsonResponse {
         $datos = DatosVenta::desdeArray($request->validated());
+
+        // Una venta de mostrador entra a la caja del día: si ya se contó
+        // y se firmó, hay que reabrirla antes de seguir vendiendo.
+        if (! $datos->jornadaRutaId) {
+            $exigirCajaAbierta(today()->toDateString());
+        }
 
         $yaExistia = $datos->uuid && Venta::where('uuid', $datos->uuid)->exists();
 

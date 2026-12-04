@@ -1,0 +1,329 @@
+<script setup>
+import { computed, onMounted, reactive, ref } from 'vue'
+import { api, erroresDeValidacion, mensajeDeError } from '../../lib/api'
+import { comoFecha, fechaLarga, hoy, numero, quetzales } from '../../lib/formato'
+import EncabezadoPagina from '../../componentes/EncabezadoPagina.vue'
+import Campo from '../../componentes/Campo.vue'
+import Estado from '../../componentes/Estado.vue'
+
+/**
+ * Lo que hay que pagarle a cada quien.
+ *
+ * El sueldo y la comisión por garrafón ya estaban en la ficha del
+ * empleado y los faltantes de los cuadres se anotaban solos, pero el día
+ * de pago había que sacarlo todo a mano.
+ */
+const planilla = ref(null)
+const cargando = ref(true)
+const error = ref('')
+
+const primeroDelMes = () => {
+    const ahora = new Date()
+
+    return comoFecha(new Date(ahora.getFullYear(), ahora.getMonth(), 1))
+}
+
+const desde = ref(primeroDelMes())
+const hasta = ref(hoy())
+const abierto = ref(null)
+
+const descuento = reactive({
+    abierto: false,
+    empleado_id: '',
+    concepto: '',
+    monto: '',
+    tipo: 'adelanto',
+    nota: '',
+    guardando: false,
+})
+const erroresDelDescuento = ref({})
+
+const CLASE_CONTROL =
+    'w-full rounded-lg border border-slate-300 px-3 py-2.5 text-agua-950 focus:border-marca-500 focus:ring-2 focus:ring-marca-200 focus:outline-none'
+
+const TIPOS = {
+    adelanto: 'Adelanto',
+    prestamo: 'Préstamo',
+    faltante_cuadre: 'Faltante del cuadre',
+    otro: 'Otro',
+}
+
+const empleados = computed(() => planilla.value?.data ?? [])
+
+async function cargar() {
+    cargando.value = true
+    error.value = ''
+
+    try {
+        const { data } = await api.get('/planilla', {
+            params: { desde: desde.value, hasta: hasta.value },
+        })
+
+        planilla.value = data
+    } catch (e) {
+        error.value = mensajeDeError(e, 'No se pudo cargar la planilla.')
+    } finally {
+        cargando.value = false
+    }
+}
+
+function abrirElDescuento(empleadoId) {
+    erroresDelDescuento.value = {}
+
+    Object.assign(descuento, {
+        abierto: true,
+        empleado_id: empleadoId,
+        concepto: '',
+        monto: '',
+        tipo: 'adelanto',
+        nota: '',
+    })
+}
+
+async function guardarElDescuento() {
+    descuento.guardando = true
+    erroresDelDescuento.value = {}
+
+    try {
+        await api.post('/planilla/descuentos', {
+            empleado_id: descuento.empleado_id,
+            concepto: descuento.concepto,
+            monto: Number(descuento.monto),
+            tipo: descuento.tipo,
+            nota: descuento.nota || null,
+        })
+
+        descuento.abierto = false
+        await cargar()
+    } catch (e) {
+        erroresDelDescuento.value = erroresDeValidacion(e)
+    } finally {
+        descuento.guardando = false
+    }
+}
+
+onMounted(cargar)
+
+/** Marcar un descuento como ya cobrado, o perdonarlo. */
+async function cambiarEstado(linea, estado) {
+    let nota = linea.nota
+
+    if (estado === 'perdonado') {
+        nota = window.prompt('¿Por qué se le perdona?', linea.nota ?? '')
+
+        if (!nota) {
+            return
+        }
+    }
+
+    try {
+        await api.put(`/planilla/descuentos/${linea.id}`, { estado, nota })
+        await cargar()
+    } catch (e) {
+        error.value = mensajeDeError(e, 'No se pudo cambiar el descuento.')
+    }
+}
+</script>
+
+<template>
+    <div class="flex flex-col gap-6">
+        <EncabezadoPagina
+            titulo="Planilla"
+            descripcion="Sueldo, comisión por garrafón y lo que se le descuenta a cada quien."
+            volver-a="/empleados"
+        />
+
+        <section class="flex flex-wrap items-end gap-3 rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200/70">
+            <label class="flex flex-col gap-1.5">
+                <span class="text-sm font-medium text-agua-900">Desde</span>
+                <input v-model="desde" type="date" class="rounded-lg border border-slate-300 px-3 py-2 text-sm">
+            </label>
+            <label class="flex flex-col gap-1.5">
+                <span class="text-sm font-medium text-agua-900">Hasta</span>
+                <input v-model="hasta" type="date" class="rounded-lg border border-slate-300 px-3 py-2 text-sm">
+            </label>
+            <button
+                type="button"
+                class="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-agua-900 transition hover:border-marca-300"
+                @click="cargar"
+            >
+                Armar la planilla
+            </button>
+        </section>
+
+        <Estado :cargando="cargando" :error="error" :vacio="!empleados.length" mensaje-vacio="No hay empleados activos." @reintentar="cargar">
+            <div class="flex flex-col gap-6">
+                <section class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                    <div class="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200/70">
+                        <p class="text-sm text-slate-500">Sueldos</p>
+                        <p class="cifras text-2xl font-bold text-agua-950">{{ quetzales(planilla.totales.salarios) }}</p>
+                    </div>
+                    <div class="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200/70">
+                        <p class="text-sm text-slate-500">Comisiones</p>
+                        <p class="cifras text-2xl font-bold text-agua-950">{{ quetzales(planilla.totales.comisiones) }}</p>
+                    </div>
+                    <div class="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200/70">
+                        <p class="text-sm text-slate-500">Descuentos</p>
+                        <p class="cifras text-2xl font-bold text-red-700">−{{ quetzales(planilla.totales.descuentos) }}</p>
+                    </div>
+                    <div class="rounded-2xl bg-marca-600 p-5 text-white shadow-sm">
+                        <p class="text-sm text-white/80">A pagar</p>
+                        <p class="cifras text-2xl font-bold">{{ quetzales(planilla.totales.a_pagar) }}</p>
+                    </div>
+                </section>
+
+                <section class="relative overflow-x-auto rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70">
+                    <table class="w-full min-w-[720px] text-left text-sm">
+                        <thead class="bg-slate-50 text-xs tracking-wide text-slate-500 uppercase">
+                            <tr>
+                                <th class="px-4 py-3 font-semibold">Empleado</th>
+                                <th class="px-4 py-3 text-right font-semibold">Sueldo</th>
+                                <th class="px-4 py-3 text-right font-semibold">Garrafones</th>
+                                <th class="px-4 py-3 text-right font-semibold">Comisión</th>
+                                <th class="px-4 py-3 text-right font-semibold">Descuentos</th>
+                                <th class="px-4 py-3 text-right font-semibold">A pagar</th>
+                                <th class="px-4 py-3"><span class="sr-only">Acciones</span></th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-100">
+                            <template v-for="fila in empleados" :key="fila.empleado.id">
+                                <tr class="hover:bg-slate-50/70">
+                                    <td class="px-4 py-3">
+                                        <p class="font-medium text-agua-950">{{ fila.empleado.nombre }}</p>
+                                        <p class="text-xs text-slate-500">{{ fila.empleado.puesto }}</p>
+                                    </td>
+                                    <td class="cifras px-4 py-3 text-right text-slate-700">{{ quetzales(fila.salario_base) }}</td>
+                                    <td class="cifras px-4 py-3 text-right text-slate-700">{{ numero(fila.garrafones_entregados) }}</td>
+                                    <td class="cifras px-4 py-3 text-right text-slate-700">{{ quetzales(fila.comision) }}</td>
+                                    <td class="cifras px-4 py-3 text-right" :class="fila.descuentos > 0 ? 'text-red-700' : 'text-slate-400'">
+                                        {{ fila.descuentos > 0 ? `−${quetzales(fila.descuentos)}` : '—' }}
+                                    </td>
+                                    <td class="cifras px-4 py-3 text-right font-semibold text-agua-950">{{ quetzales(fila.a_pagar) }}</td>
+                                    <td class="px-4 py-3 text-right whitespace-nowrap">
+                                        <button
+                                            v-if="fila.detalle_descuentos.length"
+                                            type="button"
+                                            class="text-sm font-medium text-marca-600 hover:text-marca-700"
+                                            @click="abierto = abierto === fila.empleado.id ? null : fila.empleado.id"
+                                        >
+                                            {{ abierto === fila.empleado.id ? 'Ocultar' : 'Ver descuentos' }}
+                                        </button>
+                                        <button
+                                            type="button"
+                                            class="ml-3 text-sm font-medium text-marca-600 hover:text-marca-700"
+                                            @click="abrirElDescuento(fila.empleado.id)"
+                                        >
+                                            Anotar
+                                        </button>
+                                    </td>
+                                </tr>
+                                <tr v-if="abierto === fila.empleado.id" class="bg-slate-50/70">
+                                    <td colspan="7" class="px-4 py-3">
+                                        <ul class="flex flex-col gap-2">
+                                            <li
+                                                v-for="linea in fila.detalle_descuentos"
+                                                :key="linea.id"
+                                                class="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-white px-3 py-2 ring-1 ring-slate-200/70"
+                                            >
+                                                <div class="min-w-0">
+                                                    <p class="text-sm font-medium text-agua-950">
+                                                        {{ linea.concepto }}
+                                                        <span class="text-xs font-normal text-slate-500">
+                                                            · {{ TIPOS[linea.tipo] ?? linea.tipo }}
+                                                            · {{ fechaLarga(linea.fecha.slice(0, 10)) }}
+                                                        </span>
+                                                    </p>
+                                                    <p v-if="linea.nota" class="text-xs text-slate-500">{{ linea.nota }}</p>
+                                                </div>
+                                                <div class="flex items-center gap-3">
+                                                    <span class="cifras font-semibold" :class="linea.estado === 'pendiente' ? 'text-red-700' : 'text-slate-400'">
+                                                        {{ quetzales(linea.monto) }}
+                                                    </span>
+                                                    <span
+                                                        class="rounded-full px-2.5 py-1 text-xs font-semibold"
+                                                        :class="{
+                                                            'bg-amber-100 text-amber-800': linea.estado === 'pendiente',
+                                                            'bg-emerald-100 text-emerald-700': linea.estado === 'aplicado',
+                                                            'bg-slate-100 text-slate-600': linea.estado === 'perdonado',
+                                                        }"
+                                                    >
+                                                        {{ linea.estado }}
+                                                    </span>
+                                                    <template v-if="linea.estado === 'pendiente'">
+                                                        <button
+                                                            type="button"
+                                                            class="text-sm font-medium text-marca-600 hover:text-marca-700"
+                                                            @click="cambiarEstado(linea, 'aplicado')"
+                                                        >
+                                                            Ya se le cobró
+                                                        </button>
+                                                        <button
+                                                            type="button"
+                                                            class="text-sm font-medium text-slate-500 hover:text-slate-700"
+                                                            @click="cambiarEstado(linea, 'perdonado')"
+                                                        >
+                                                            Perdonar
+                                                        </button>
+                                                    </template>
+                                                </div>
+                                            </li>
+                                        </ul>
+                                    </td>
+                                </tr>
+                            </template>
+                        </tbody>
+                    </table>
+                </section>
+            </div>
+        </Estado>
+
+        <section v-if="descuento.abierto" class="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-marca-200">
+            <h2 class="mb-4 text-lg font-semibold text-agua-950">Anotar un descuento</h2>
+
+            <form class="grid gap-4 sm:grid-cols-2" @submit.prevent="guardarElDescuento">
+                <Campo etiqueta="Qué es" :error="erroresDelDescuento.tipo">
+                    <template #default="{ id }">
+                        <select :id="id" v-model="descuento.tipo" :class="CLASE_CONTROL">
+                            <option v-for="(etiqueta, valor) in TIPOS" :key="valor" :value="valor">{{ etiqueta }}</option>
+                        </select>
+                    </template>
+                </Campo>
+
+                <Campo etiqueta="Monto" requerido :error="erroresDelDescuento.monto">
+                    <template #default="{ id }">
+                        <input :id="id" v-model="descuento.monto" type="number" min="0.01" step="0.01" required :class="CLASE_CONTROL">
+                    </template>
+                </Campo>
+
+                <Campo etiqueta="Concepto" requerido :error="erroresDelDescuento.concepto" class="sm:col-span-2">
+                    <template #default="{ id }">
+                        <input :id="id" v-model="descuento.concepto" type="text" required placeholder="Adelanto de quincena" :class="CLASE_CONTROL">
+                    </template>
+                </Campo>
+
+                <Campo etiqueta="Nota" :error="erroresDelDescuento.nota" class="sm:col-span-2">
+                    <template #default="{ id }">
+                        <textarea :id="id" v-model="descuento.nota" rows="2" :class="CLASE_CONTROL" />
+                    </template>
+                </Campo>
+
+                <div class="flex flex-wrap gap-3 sm:col-span-2">
+                    <button
+                        type="submit"
+                        :disabled="descuento.guardando"
+                        class="rounded-xl bg-marca-600 px-6 py-3 font-semibold text-white transition hover:bg-marca-700 disabled:opacity-60"
+                    >
+                        {{ descuento.guardando ? 'Guardando…' : 'Guardar' }}
+                    </button>
+                    <button
+                        type="button"
+                        class="rounded-xl border border-slate-200 px-6 py-3 font-semibold text-agua-900 transition hover:border-slate-300"
+                        @click="descuento.abierto = false"
+                    >
+                        Cancelar
+                    </button>
+                </div>
+            </form>
+        </section>
+    </div>
+</template>

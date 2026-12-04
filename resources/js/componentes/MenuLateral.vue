@@ -26,6 +26,7 @@ const SECCIONES = [
     { ruta: '/creditos', nombre: 'Créditos y cobros', icono: 'cartera' },
     { ruta: '/empleados', nombre: 'Empleados', icono: 'credencial', roles: ['admin', 'superadmin'] },
     { ruta: '/gastos', nombre: 'Gastos', icono: 'dinero', roles: ['admin', 'superadmin', 'operador'] },
+    { ruta: '/caja', nombre: 'Caja del mostrador', icono: 'caja-fuerte', roles: ['admin', 'superadmin', 'operador'] },
     { ruta: '/reportes', nombre: 'Reportes', icono: 'grafica', roles: ['admin', 'superadmin'] },
     { ruta: '/configuracion', nombre: 'Configuración', icono: 'ajustes', roles: ['admin', 'superadmin'] },
 ]
@@ -105,10 +106,15 @@ const etiquetaDelRol = computed(() => ({
                 <span class="flex size-10 shrink-0 items-center justify-center rounded-full bg-agua-700 text-sm font-semibold text-marca-100">
                     {{ iniciales(sesion.usuario?.nombre) }}
                 </span>
-                <div class="min-w-0 flex-1">
+                <!-- El nombre lleva a su cuenta: ahí cambia su contraseña. -->
+                <RouterLink
+                    to="/mi-cuenta"
+                    class="min-w-0 flex-1 rounded-lg px-1 py-1 transition hover:bg-agua-800"
+                    @click="emit('cerrar')"
+                >
                     <p class="truncate text-sm font-semibold text-white">{{ sesion.usuario?.nombre }}</p>
                     <p class="truncate text-xs text-marca-200">{{ etiquetaDelRol }}</p>
-                </div>
+                </RouterLink>
                 <button
                     type="button"
                     title="Cerrar sesión"

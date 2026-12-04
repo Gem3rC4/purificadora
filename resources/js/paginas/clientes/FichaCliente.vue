@@ -376,6 +376,9 @@ onMounted(cargar)
                             <h2 class="text-lg font-semibold text-agua-950">Garrafones</h2>
                             <p class="text-sm text-slate-500">
                                 Tiene {{ numero(cliente.garrafones_prestados) }} sin devolver
+                                <span v-if="Number(cliente.deposito_en_garantia) > 0">
+                                    · dejó {{ quetzales(cliente.deposito_en_garantia) }} en garantía
+                                </span>
                             </p>
                         </header>
 

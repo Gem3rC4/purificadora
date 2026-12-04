@@ -1,6 +1,6 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { api, mensajeDeError } from '../../lib/api'
 import { usarSesion } from '../../almacenes/sesion'
 import { numero, quetzales } from '../../lib/formato'
@@ -8,6 +8,7 @@ import EncabezadoPagina from '../../componentes/EncabezadoPagina.vue'
 import Estado from '../../componentes/Estado.vue'
 
 const route = useRoute()
+const router = useRouter()
 const sesion = usarSesion()
 
 const venta = ref(null)
@@ -37,15 +38,25 @@ async function cargar() {
     }
 }
 
-async function anular() {
+async function anular(volverACapturar = false) {
     anulando.value = true
     errorAlAnular.value = ''
 
     try {
-        const { data } = await api.put(`/ventas/${venta.value.id}/anular`, { motivo: motivo.value })
+        const id = venta.value.id
+        const { data } = await api.put(`/ventas/${id}/anular`, { motivo: motivo.value })
         venta.value = data.data
         pidiendoMotivo.value = false
         motivo.value = ''
+
+        /*
+         * Una venta no se corrige: se anula y se vuelve a hacer, para que
+         * el historial diga lo que de verdad pasó. Lo que sí se puede es
+         * no obligar a capturarla otra vez a mano.
+         */
+        if (volverACapturar) {
+            router.push({ path: '/ventas/nueva', query: { copiar: id } })
+        }
     } catch (e) {
         errorAlAnular.value = mensajeDeError(e, 'No se pudo anular la venta.')
     } finally {
@@ -194,7 +205,8 @@ onMounted(cargar)
                                 />
                                 <p class="text-xs text-slate-500">
                                     Se devuelve el producto a la bodega, se baja el saldo del cliente y se
-                                    recuperan los garrafones prestados.
+                                    recuperan los garrafones prestados. Si se equivocó al capturarla,
+                                    anúlela y vuelva a hacerla: así queda constancia de las dos.
                                 </p>
                                 <p v-if="errorAlAnular" role="alert" class="text-sm text-red-600">{{ errorAlAnular }}</p>
                                 <div class="flex gap-2">
@@ -204,6 +216,14 @@ onMounted(cargar)
                                         class="flex-1 rounded-lg bg-red-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-red-700 disabled:opacity-60"
                                     >
                                         {{ anulando ? 'Anulando…' : 'Sí, anular' }}
+                                    </button>
+                                    <button
+                                        type="button"
+                                        :disabled="anulando || motivo.length < 4"
+                                        class="flex-1 rounded-lg border border-slate-200 px-4 py-2.5 text-sm font-semibold text-agua-900 transition hover:border-marca-300 disabled:opacity-60"
+                                        @click="anular(true)"
+                                    >
+                                        Anular y rehacer
                                     </button>
                                     <button
                                         type="button"

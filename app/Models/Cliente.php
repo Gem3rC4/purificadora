@@ -22,6 +22,7 @@ class Cliente extends Model
         return [
             'limite_credito' => 'decimal:2',
             'saldo_credito' => 'decimal:2',
+            'deposito_en_garantia' => 'decimal:2',
             'latitud' => 'decimal:7',
             'longitud' => 'decimal:7',
             'permite_credito' => 'boolean',

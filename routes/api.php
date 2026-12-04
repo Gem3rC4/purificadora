@@ -1,12 +1,15 @@
 <?php
 
 use App\Http\Controllers\Api\V1\AuthController;
+use App\Http\Controllers\Api\V1\BitacoraController;
 use App\Http\Controllers\Api\V1\CategoriaGastoController;
 use App\Http\Controllers\Api\V1\ClienteController;
 use App\Http\Controllers\Api\V1\CobroController;
+use App\Http\Controllers\Api\V1\CorteCajaController;
 use App\Http\Controllers\Api\V1\CreditoController;
 use App\Http\Controllers\Api\V1\EmpleadoController;
 use App\Http\Controllers\Api\V1\EmpresaController;
+use App\Http\Controllers\Api\V1\ExportacionController;
 use App\Http\Controllers\Api\V1\GarrafonController;
 use App\Http\Controllers\Api\V1\GastoController;
 use App\Http\Controllers\Api\V1\InicioController;
@@ -14,6 +17,7 @@ use App\Http\Controllers\Api\V1\InventarioController;
 use App\Http\Controllers\Api\V1\JornadaRutaController;
 use App\Http\Controllers\Api\V1\MiEmpresaController;
 use App\Http\Controllers\Api\V1\PedidoController;
+use App\Http\Controllers\Api\V1\PlanillaController;
 use App\Http\Controllers\Api\V1\ProductoController;
 use App\Http\Controllers\Api\V1\ReporteController;
 use App\Http\Controllers\Api\V1\RutaController;
@@ -36,6 +40,10 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
             ->get('empresas', [EmpresaController::class, 'index'])
             ->name('empresas.index');
         Route::post('logout', [AuthController::class, 'logout'])->name('logout');
+
+        // Cada quien cambia la suya, sin pasar por el dueño.
+        Route::put('perfil/contrasena', [AuthController::class, 'cambiarMiContrasena'])
+            ->name('perfil.contrasena');
 
         /*
          * Catálogos. El repartidor solo los consulta (los necesita en el
@@ -191,6 +199,16 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
          */
         Route::middleware('rol:admin,operador')->group(function () {
             Route::get('inicio', InicioController::class)->name('inicio');
+
+            /*
+             * La caja del mostrador. La cierra quien atiende, igual que el
+             * repartidor cuadra la suya al regresar.
+             */
+            Route::get('caja', [CorteCajaController::class, 'show'])->name('caja.show');
+            Route::get('caja/historial', [CorteCajaController::class, 'index'])->name('caja.index');
+            Route::put('caja/{corte}/fondo', [CorteCajaController::class, 'fondo'])->name('caja.fondo');
+            Route::put('caja/{corte}/conteo', [CorteCajaController::class, 'conteo'])->name('caja.conteo');
+            Route::put('caja/{corte}/cerrar', [CorteCajaController::class, 'cerrarCorte'])->name('caja.cerrar');
         });
 
         Route::middleware('rol:admin')->group(function () {
@@ -203,6 +221,24 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
             // El corte que se imprime y se archiva a fin de semana o de mes.
             Route::get('reportes/corte', [ReporteController::class, 'corte'])
                 ->name('reportes.corte');
+
+            /*
+             * La planilla: sueldo, comisión por garrafón y lo que se le
+             * descuenta a cada quien. Es del dueño, no del mostrador.
+             */
+            Route::get('planilla', [PlanillaController::class, 'index'])->name('planilla.index');
+            Route::post('planilla/descuentos', [PlanillaController::class, 'guardarDescuento'])
+                ->name('planilla.descuentos.store');
+            Route::put('planilla/descuentos/{descuento}', [PlanillaController::class, 'cambiarDescuento'])
+                ->name('planilla.descuentos.update');
+
+            // Lo mismo, pero en hoja de cálculo para el contador.
+            Route::get('exportar/ventas', [ExportacionController::class, 'ventas'])
+                ->name('exportar.ventas');
+            Route::get('exportar/gastos', [ExportacionController::class, 'gastos'])
+                ->name('exportar.gastos');
+            Route::get('exportar/cobros', [ExportacionController::class, 'cobros'])
+                ->name('exportar.cobros');
         });
 
         /*
@@ -216,9 +252,18 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
             Route::put('usuarios/{usuario}/contrasena', [UsuarioController::class, 'cambiarContrasena'])
                 ->name('usuarios.contrasena');
 
+            // Quién cambió qué: se consulta, no se escribe a mano.
+            Route::get('bitacora', [BitacoraController::class, 'index'])->name('bitacora.index');
+            Route::get('bitacora/filtros', [BitacoraController::class, 'filtros'])->name('bitacora.filtros');
+
             Route::get('mi-empresa', [MiEmpresaController::class, 'show'])->name('mi-empresa.show');
             Route::put('mi-empresa', [MiEmpresaController::class, 'update'])->name('mi-empresa.update');
         });
+
+        // Reabrir una caja ya firmada es solo del dueño.
+        Route::middleware('rol:admin')
+            ->put('caja/{corte}/reabrir', [CorteCajaController::class, 'reabrir'])
+            ->name('caja.reabrir');
 
         // Reabrir un cuadre ya firmado es solo del dueño.
         Route::middleware('rol:admin')

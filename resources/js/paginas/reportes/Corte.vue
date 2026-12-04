@@ -199,15 +199,38 @@ onMounted(() => {
                             <dt class="font-medium text-agua-900">Entró en total</dt>
                             <dd class="cifras font-bold text-agua-950">{{ quetzales(corte.dinero.entro_en_total) }}</dd>
                         </div>
+                        <div
+                            v-if="Number(corte.dinero.entro_de_depositos) > 0"
+                            class="flex justify-between border-b border-dotted border-slate-200 py-1.5"
+                        >
+                            <dt class="text-slate-600">Entró de depósitos de envase</dt>
+                            <dd class="cifras font-semibold text-agua-950">
+                                {{ quetzales(corte.dinero.entro_de_depositos) }}
+                            </dd>
+                        </div>
                         <div class="flex justify-between border-b border-dotted border-slate-200 py-1.5">
                             <dt class="text-slate-600">Salió en gastos</dt>
                             <dd class="cifras font-semibold text-red-700">−{{ quetzales(corte.dinero.salio_en_gastos) }}</dd>
+                        </div>
+                        <div
+                            v-if="Number(corte.dinero.salio_en_depositos) > 0"
+                            class="flex justify-between border-b border-dotted border-slate-200 py-1.5"
+                        >
+                            <dt class="text-slate-600">Salió en depósitos devueltos</dt>
+                            <dd class="cifras font-semibold text-red-700">
+                                −{{ quetzales(corte.dinero.salio_en_depositos) }}
+                            </dd>
                         </div>
                         <div class="flex justify-between border-t-2 border-agua-950 py-2">
                             <dt class="font-bold text-agua-950">Quedó en caja</dt>
                             <dd class="cifras text-lg font-bold text-agua-950">{{ quetzales(corte.dinero.quedo_en_caja) }}</dd>
                         </div>
                     </dl>
+                    <p v-if="Number(corte.depositos.en_garantia) > 0" class="mt-2 text-xs text-slate-500">
+                        De lo que hay en caja, {{ quetzales(corte.depositos.en_garantia) }} son depósitos de
+                        envase: dinero de los clientes que habría que devolverles si entregaran sus
+                        garrafones. No es ganancia.
+                    </p>
                     <p class="mt-2 text-xs text-slate-500">
                         No incluye lo que quedó al crédito ({{ quetzales(corte.ventas.totales.credito) }}):
                         eso se vendió pero todavía no se ha cobrado.

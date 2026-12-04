@@ -23,12 +23,14 @@ class MovimientoGarrafonResource extends JsonResource
             'saldo_nuevo' => $this->saldo_nuevo,
             'concepto' => $this->concepto,
             'monto_cobrado' => $this->monto_cobrado,
+            'monto_deposito' => $this->monto_deposito,
             'venta_id' => $this->venta_id,
             'jornada_ruta_id' => $this->jornada_ruta_id,
             'cliente' => $this->whenLoaded('cliente', fn () => [
                 'id' => $this->cliente->id,
                 'nombre' => $this->cliente->nombre,
                 'garrafones_prestados' => $this->cliente->garrafones_prestados,
+                'deposito_en_garantia' => $this->cliente->deposito_en_garantia,
             ]),
         ];
     }

@@ -25,6 +25,7 @@ const TRAZOS = {
     lupa: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14Zm5-2 4 4',
     mas: 'M12 5v14M5 12h14',
     caja: 'M3 7.5 12 4l9 3.5v9L12 20l-9-3.5v-9Zm0 0 9 3.5m0 0 9-3.5m-9 3.5V20',
+    'caja-fuerte': 'M4 5h16v14H4V5Zm10.5 7a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0ZM12 9.5V12M17 9v6',
     salir: 'M9 5H5v14h4M14 8l4 4-4 4M18 12H9',
 }
 </script>

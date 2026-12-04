@@ -27,6 +27,7 @@ const formulario = reactive({
     municipio: '',
     departamento: '',
     simbolo_moneda: 'Q',
+    deposito_por_garrafon: '',
 })
 
 async function cargar() {
@@ -38,6 +39,12 @@ async function cargar() {
 
         for (const campo of Object.keys(formulario)) {
             formulario[campo] = data.data[campo] ?? ''
+        }
+
+        // Sin garantía la casilla se deja en blanco, no en cero: así se
+        // lee «aquí no se cobra depósito».
+        if (!Number(formulario.deposito_por_garrafon)) {
+            formulario.deposito_por_garrafon = ''
         }
     } catch (e) {
         error.value = mensajeDeError(e, 'No se pudieron cargar los datos de la purificadora.')
@@ -149,6 +156,24 @@ onMounted(cargar)
                         <Campo etiqueta="Departamento" :error="errores.departamento">
                             <template #default="{ id }">
                                 <input :id="id" v-model="formulario.departamento" type="text" :class="CLASE_CONTROL">
+                            </template>
+                        </Campo>
+
+                        <Campo
+                            etiqueta="Depósito por garrafón"
+                            :error="errores.deposito_por_garrafon"
+                            ayuda="Lo que el cliente deja en garantía por cada envase. Déjelo en blanco si no cobra garantía."
+                        >
+                            <template #default="{ id }">
+                                <input
+                                    :id="id"
+                                    v-model="formulario.deposito_por_garrafon"
+                                    type="number"
+                                    min="0"
+                                    step="0.01"
+                                    placeholder="0.00"
+                                    :class="CLASE_CONTROL"
+                                >
                             </template>
                         </Campo>
 

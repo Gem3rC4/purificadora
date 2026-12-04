@@ -2,13 +2,16 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Exceptions\ReglaDeNegocio;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\V1\RegistrarMovimientoGarrafonRequest;
 use App\Http\Resources\V1\ClienteResource;
 use App\Http\Resources\V1\MovimientoGarrafonResource;
 use App\Models\Cliente;
+use App\Models\JornadaRuta;
 use App\Models\MovimientoGarrafon;
 use App\Services\Garrafones\RegistrarMovimientoGarrafon;
+use App\Services\Rutas\RecalcularJornada;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
@@ -46,6 +49,10 @@ class GarrafonController extends Controller
                 'sin_movimiento_hace_mucho' => (int) $quietos->clone()->sum('garrafones_prestados'),
                 'clientes_sin_movimiento' => $quietos->clone()->count(),
                 'dias_para_reclamar' => self::DIAS_PARA_RECLAMAR,
+                // Dinero de los clientes que está en la caja de uno: si
+                // mañana todos entregaran sus garrafones, esto es lo que
+                // habría que devolverles.
+                'deposito_en_garantia' => round((float) Cliente::sum('deposito_en_garantia'), 2),
             ],
         ]);
     }
@@ -127,12 +134,41 @@ class GarrafonController extends Controller
     public function store(
         RegistrarMovimientoGarrafonRequest $request,
         RegistrarMovimientoGarrafon $registrar,
+        RecalcularJornada $recalcularJornada,
     ): JsonResponse {
-        $movimiento = $registrar($request->validated(), $request->user());
+        $datos = $request->validated();
+
+        $jornada = $this->jornadaAbierta($datos['jornada_ruta_id'] ?? null);
+
+        $movimiento = $registrar($datos, $request->user());
+
+        // El depósito cobrado en la ruta es efectivo que el repartidor
+        // trae: sin recalcular, le saldría como sobrante al cuadrar.
+        if ($jornada) {
+            $recalcularJornada($jornada);
+        }
 
         return (new MovimientoGarrafonResource($movimiento))
             ->response()
             ->setStatusCode(Response::HTTP_CREATED);
+    }
+
+    private function jornadaAbierta(?int $jornadaId): ?JornadaRuta
+    {
+        if (! $jornadaId) {
+            return null;
+        }
+
+        $jornada = JornadaRuta::findOrFail($jornadaId);
+
+        if ($jornada->estaCerrada()) {
+            throw new ReglaDeNegocio(
+                'Esa ruta ya está cerrada. Pida al administrador que la reabra.',
+                'jornada_ruta_id',
+            );
+        }
+
+        return $jornada;
     }
 
     /** Lo que se mueve en total: cuántos salieron y cuántos volvieron. */
@@ -164,6 +200,16 @@ class GarrafonController extends Controller
                     ->whereBetween(DB::raw('DATE(fecha_hora)'), [$desde, $hasta])
                     ->where('empresa_id', $request->user()->empresa_id)
                     ->sum('monto_cobrado'), 2),
+                'deposito_recibido' => round((float) MovimientoGarrafon::query()
+                    ->whereDate('fecha_hora', '>=', $desde)
+                    ->whereDate('fecha_hora', '<=', $hasta)
+                    ->where('monto_deposito', '>', 0)
+                    ->sum('monto_deposito'), 2),
+                'deposito_devuelto' => round((float) abs(MovimientoGarrafon::query()
+                    ->whereDate('fecha_hora', '>=', $desde)
+                    ->whereDate('fecha_hora', '<=', $hasta)
+                    ->where('monto_deposito', '<', 0)
+                    ->sum('monto_deposito')), 2),
             ],
         ]);
     }

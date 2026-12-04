@@ -47,6 +47,7 @@ class ClienteResource extends JsonResource
             ],
 
             'garrafones_prestados' => $this->garrafones_prestados,
+            'deposito_en_garantia' => $this->deposito_en_garantia,
             'limite_garrafones_prestados' => $this->limite_garrafones_prestados,
             // Solo vienen en el listado de garrafones prestados.
             'dias_sin_movimiento' => $this->when(

@@ -9,7 +9,9 @@ use App\Http\Resources\V1\GastoResource;
 use App\Models\Gasto;
 use App\Models\JornadaRuta;
 use App\Models\User;
+use App\Services\Caja\ExigirCajaAbierta;
 use App\Services\Rutas\RecalcularJornada;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -26,7 +28,10 @@ use Symfony\Component\HttpFoundation\Response;
  */
 class GastoController extends Controller
 {
-    public function __construct(private readonly RecalcularJornada $recalcularJornada) {}
+    public function __construct(
+        private readonly RecalcularJornada $recalcularJornada,
+        private readonly ExigirCajaAbierta $exigirCajaAbierta,
+    ) {}
 
     public function index(Request $request): AnonymousResourceCollection
     {
@@ -36,6 +41,7 @@ class GastoController extends Controller
             'categoria_gasto_id' => ['nullable', 'integer'],
             'jornada_ruta_id' => ['nullable', 'integer'],
             'solo_de_ruta' => ['nullable', 'boolean'],
+            'buscar' => ['nullable', 'string', 'max:100'],
             'por_pagina' => ['nullable', 'integer', 'min:1', 'max:200'],
         ]);
 
@@ -46,12 +52,36 @@ class GastoController extends Controller
             ->when($validado['categoria_gasto_id'] ?? null, fn ($q, $id) => $q->where('categoria_gasto_id', $id))
             ->when($validado['jornada_ruta_id'] ?? null, fn ($q, $id) => $q->where('jornada_ruta_id', $id))
             ->when($validado['solo_de_ruta'] ?? false, fn ($q) => $q->whereNotNull('jornada_ruta_id'))
+            ->when($validado['buscar'] ?? null, fn ($q, $texto) => $this->buscar($q, $texto))
             ->orderByDesc('fecha')
             ->orderByDesc('id')
             ->paginate($validado['por_pagina'] ?? 50)
             ->withQueryString();
 
         return GastoResource::collection($gastos);
+    }
+
+    /**
+     * Buscar «el recibo de la gasolinera».
+     *
+     * Se busca en lo que la gente recuerda de un gasto: en qué fue, a
+     * quién se le pagó y el número del comprobante que trae en la mano.
+     *
+     * @param  Builder<Gasto>  $consulta
+     */
+    private function buscar($consulta, string $texto): void
+    {
+        $patron = '%'.trim($texto).'%';
+
+        $consulta->where(function ($q) use ($patron) {
+            $q->whereRaw('unaccent(descripcion) ilike unaccent(?)', [$patron])
+                ->orWhereRaw('unaccent(proveedor) ilike unaccent(?)', [$patron])
+                ->orWhere('numero_comprobante', 'ilike', $patron)
+                ->orWhereHas('categoria', fn ($c) => $c->whereRaw(
+                    'unaccent(nombre) ilike unaccent(?)',
+                    [$patron],
+                ));
+        });
     }
 
     public function store(GuardarGastoRequest $request): JsonResponse
@@ -94,6 +124,10 @@ class GastoController extends Controller
         return DB::transaction(function () use ($datos, $request) {
             $jornada = $this->jornadaAbierta($datos['jornada_ruta_id'] ?? null, $request->user());
 
+            if ($datos['pagado_de_caja'] ?? false) {
+                ($this->exigirCajaAbierta)((string) ($datos['fecha'] ?? today()->toDateString()), 'fecha');
+            }
+
             $gasto = Gasto::create([
                 ...$datos,
                 'fecha' => $datos['fecha'] ?? today(),
@@ -116,6 +150,19 @@ class GastoController extends Controller
     public function update(GuardarGastoRequest $request, Gasto $gasto): GastoResource
     {
         $this->exigirRutaAbierta($gasto);
+
+        // Se mira el día de antes y el de después: mover un gasto de un
+        // día a otro toca los dos cortes.
+        if ($gasto->pagado_de_caja) {
+            ($this->exigirCajaAbierta)($gasto->fecha?->toDateString(), 'fecha');
+        }
+
+        if ($request->validated()['pagado_de_caja'] ?? false) {
+            ($this->exigirCajaAbierta)(
+                (string) ($request->validated()['fecha'] ?? $gasto->fecha?->toDateString()),
+                'fecha',
+            );
+        }
 
         DB::transaction(function () use ($request, $gasto) {
             $datos = $request->validated();
@@ -141,6 +188,10 @@ class GastoController extends Controller
     public function destroy(Gasto $gasto): JsonResponse
     {
         $this->exigirRutaAbierta($gasto);
+
+        if ($gasto->pagado_de_caja) {
+            ($this->exigirCajaAbierta)($gasto->fecha?->toDateString(), 'fecha');
+        }
 
         DB::transaction(function () use ($gasto) {
             $jornada = $gasto->jornada_ruta_id ? JornadaRuta::find($gasto->jornada_ruta_id) : null;

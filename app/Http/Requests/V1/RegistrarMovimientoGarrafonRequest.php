@@ -40,6 +40,15 @@ class RegistrarMovimientoGarrafonRequest extends FormRequest
             // Un ajuste sin explicación no se puede auditar después.
             'concepto' => [$esAjuste ? 'required' : 'nullable', 'string', 'max:255'],
             'cobrar_al_cliente' => ['boolean'],
+            // El dinero del envase: lo que el cliente deja en garantía.
+            'cobrar_deposito' => ['boolean'],
+            'devolver_deposito' => ['boolean'],
+            'usar_deposito' => ['boolean'],
+            'monto_deposito' => ['nullable', 'numeric', 'min:0.01', 'max:9999999'],
+            'jornada_ruta_id' => [
+                'nullable',
+                Rule::exists('jornadas_ruta', 'id')->where('empresa_id', $this->user()->empresa_id),
+            ],
             'precio_envase' => [
                 'nullable',
                 'numeric',

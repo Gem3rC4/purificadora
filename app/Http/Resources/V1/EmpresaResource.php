@@ -27,6 +27,8 @@ class EmpresaResource extends JsonResource
             'simbolo_moneda' => $this->simbolo_moneda,
             'moneda' => $this->moneda,
             'activo' => $this->activo,
+            // Cuánto deja el cliente en garantía por cada garrafón.
+            'deposito_por_garrafon' => round((float) $this->config('deposito_por_garrafon', 0), 2),
         ];
     }
 }

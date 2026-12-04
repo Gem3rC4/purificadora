@@ -27,7 +27,11 @@ class MovimientoGarrafon extends Model
 
     protected function casts(): array
     {
-        return ['fecha_hora' => 'datetime', 'monto_cobrado' => 'decimal:2'];
+        return [
+            'fecha_hora' => 'datetime',
+            'monto_cobrado' => 'decimal:2',
+            'monto_deposito' => 'decimal:2',
+        ];
     }
 
     public function cliente(): BelongsTo

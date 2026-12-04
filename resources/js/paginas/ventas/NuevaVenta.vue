@@ -1,6 +1,6 @@
 <script setup>
 import { computed, onMounted, reactive, ref, watch } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { api, erroresDeValidacion, mensajeDeError } from '../../lib/api'
 import { numero, quetzales } from '../../lib/formato'
 import EncabezadoPagina from '../../componentes/EncabezadoPagina.vue'
@@ -8,6 +8,7 @@ import BuscadorCliente from '../../componentes/BuscadorCliente.vue'
 import Estado from '../../componentes/Estado.vue'
 
 const router = useRouter()
+const ruta = useRoute()
 
 const productos = ref([])
 const cliente = ref(null)
@@ -201,7 +202,61 @@ async function guardar() {
     }
 }
 
-onMounted(cargarProductos)
+/**
+ * Rehacer una venta que se anuló.
+ *
+ * Las ventas no se corrigen, se anulan: así el historial dice lo que de
+ * verdad pasó. Pero volver a capturarla a mano, cliente por producto, es
+ * donde se equivoca quien está apurado, así que se copia.
+ */
+async function copiarLaVenta(id) {
+    try {
+        const { data } = await api.get(`/ventas/${id}`)
+        const venta = data.data
+
+        if (venta.cliente) {
+            const { data: suFicha } = await api.get(`/clientes/${venta.cliente.id}`)
+            cliente.value = suFicha.data
+        }
+
+        await cargarProductos()
+
+        for (const item of venta.items ?? []) {
+            const producto = productos.value.find((p) => p.id === item.producto_id)
+
+            if (! producto) {
+                continue
+            }
+
+            lineas.push({
+                producto_id: producto.id,
+                nombre: producto.nombre,
+                retornable: producto.retornable,
+                precioLista: precioDe(producto),
+                precio: Number(item.precio_unitario),
+                precioTocado: Number(item.precio_unitario) !== precioDe(producto),
+                cantidad: Number(item.cantidad),
+            })
+        }
+
+        formaPago.value = venta.forma_pago
+        envasesRecibidos.value = venta.envases_recibidos
+        envasesTocados.value = true
+        notas.value = venta.notas ?? ''
+    } catch (e) {
+        error.value = mensajeDeError(e, 'No se pudo copiar la venta anulada.')
+    }
+}
+
+onMounted(async () => {
+    if (ruta.query.copiar) {
+        await copiarLaVenta(ruta.query.copiar)
+
+        return
+    }
+
+    await cargarProductos()
+})
 </script>
 
 <template>

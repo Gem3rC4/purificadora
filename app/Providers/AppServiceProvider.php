@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Observers\AnotarEnBitacora;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
@@ -23,6 +24,20 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $this->configurarLimitesDePeticiones();
+        $this->vigilarLosCatalogos();
+    }
+
+    /**
+     * Deja anotado en la bitácora quién cambia los catálogos.
+     *
+     * Se registra aquí y no modelo por modelo para que la lista de lo
+     * que se vigila se lea de un vistazo en un solo lugar.
+     */
+    private function vigilarLosCatalogos(): void
+    {
+        foreach (array_keys(AnotarEnBitacora::VIGILADOS) as $modelo) {
+            $modelo::observe(AnotarEnBitacora::class);
+        }
     }
 
     /**

@@ -42,6 +42,40 @@ function aplicarAtajo(atajo) {
     hasta.value = comoFecha(atajo.hasta())
 }
 
+/**
+ * Bajar una hoja de cálculo.
+ *
+ * Se pide con el token de la sesión y se guarda desde el navegador: una
+ * descarga normal con un enlace no llevaría la cabecera y el servidor
+ * devolvería la pantalla de entrada en vez del archivo.
+ */
+const bajando = ref('')
+
+async function exportar(que) {
+    bajando.value = que
+    error.value = ''
+
+    try {
+        const respuesta = await api.get(`/exportar/${que}`, {
+            params: { desde: desde.value, hasta: hasta.value },
+            responseType: 'blob',
+        })
+
+        const url = URL.createObjectURL(respuesta.data)
+        const enlace = document.createElement('a')
+
+        enlace.href = url
+        enlace.download = `${que}-${desde.value}-a-${hasta.value}.csv`
+        enlace.click()
+
+        URL.revokeObjectURL(url)
+    } catch (e) {
+        error.value = mensajeDeError(e, 'No se pudo bajar el archivo.')
+    } finally {
+        bajando.value = ''
+    }
+}
+
 async function cargar() {
     cargando.value = true
     error.value = ''
@@ -120,6 +154,23 @@ onMounted(cargar)
                 </RouterLink>
             </template>
         </EncabezadoPagina>
+
+        <section class="flex flex-wrap items-center gap-3 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200/70">
+            <p class="text-sm text-slate-600">
+                Para el contador, del {{ desde }} al {{ hasta }}:
+            </p>
+            <button
+                v-for="que in ['ventas', 'gastos', 'cobros']"
+                :key="que"
+                type="button"
+                :disabled="bajando === que"
+                class="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-agua-900 transition hover:border-marca-300 disabled:opacity-60"
+                @click="exportar(que)"
+            >
+                {{ bajando === que ? 'Bajando…' : `Bajar ${que}` }}
+            </button>
+            <span class="text-xs text-slate-500">Se abre con Excel.</span>
+        </section>
 
         <section class="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200/70">
             <div class="flex flex-wrap items-end gap-3">

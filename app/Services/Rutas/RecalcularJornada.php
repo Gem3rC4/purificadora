@@ -6,6 +6,7 @@ use App\Models\CargaJornada;
 use App\Models\Cobro;
 use App\Models\Gasto;
 use App\Models\JornadaRuta;
+use App\Models\MovimientoGarrafon;
 use App\Models\Producto;
 use App\Models\Venta;
 use App\Models\VentaItem;
@@ -131,8 +132,15 @@ class RecalcularJornada
             ->where('con_comprobante', true)
             ->sum('monto');
 
+        // El depósito del envase cobrado en la ruta es efectivo que el
+        // repartidor trae; el que devolvió salió de esa misma bolsa.
+        $jornada->monto_depositos = MovimientoGarrafon::withoutGlobalScopes()
+            ->where('jornada_ruta_id', $jornada->id)
+            ->sum('monto_deposito');
+
         $jornada->monto_debe_entregar = (float) $jornada->monto_ventas_contado
             + (float) $jornada->monto_cobros
+            + (float) $jornada->monto_depositos
             - (float) $jornada->monto_gastos;
 
         // El faltante solo tiene sentido una vez contado el efectivo.
