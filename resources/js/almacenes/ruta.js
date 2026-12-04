@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import { api, mensajeDeError } from '../lib/api'
-import { baseLocal, ESTADOS, TIPOS } from '../lib/baseLocal'
+import { baseLocal, ESTADOS, RESULTADOS, TIPOS } from '../lib/baseLocal'
 import { usarSincronizacion } from './sincronizacion'
 
 /**
@@ -27,6 +27,12 @@ export const usarRuta = defineStore('ruta', {
          */
         vendidoEnCola: { garrafones: 0, entregas: 0 },
         escuchandoLaCola: false,
+        /*
+         * Las paradas de hoy, por id de cliente. Viven en el celular
+         * porque el repartidor tiene que seguir viendo por dónde va
+         * aunque no haya señal en toda la mañana.
+         */
+        visitas: {},
     }),
 
     getters: {
@@ -58,22 +64,36 @@ export const usarRuta = defineStore('ruta', {
         },
 
         garrafon: (state) => state.productos.find((p) => p.tipo === 'garrafon') ?? null,
+
+        /** Los clientes a los que todavía no se les ha pasado. */
+        paradasPendientes: (state) => state.clientes.filter((c) => ! state.visitas[c.id]),
+
+        /** Los que ya están resueltos, sea con venta o con un motivo. */
+        paradasHechas: (state) => state.clientes.filter((c) => Boolean(state.visitas[c.id])),
+
+        /** Cuántas casas se atendieron de las que tiene la ruta. */
+        avance: (state) => ({
+            hechas: Object.keys(state.visitas).length,
+            total: state.clientes.length,
+        }),
     },
 
     actions: {
         /** Lee lo que ya está en el celular: funciona sin señal. */
         async cargarDeLocal() {
-            const [jornada, clientes, productos, marca] = await Promise.all([
+            const [jornada, clientes, productos, marca, visitas] = await Promise.all([
                 baseLocal.jornada.toCollection().first(),
                 baseLocal.clientes.toArray(),
                 baseLocal.productos.toArray(),
                 baseLocal.estado.get('descargadoEn'),
+                baseLocal.visitas.toArray(),
             ])
 
             this.jornada = jornada ?? null
             this.clientes = clientes
             this.productos = productos
             this.descargadoEn = marca?.valor ?? null
+            this.visitas = Object.fromEntries(visitas.map((visita) => [visita.cliente_id, visita]))
 
             await this.contarLoQueFaltaMandar()
 
@@ -95,13 +115,20 @@ export const usarRuta = defineStore('ruta', {
 
                 if (!jornada) {
                     this.jornada = null
+                    this.visitas = {}
                     await baseLocal.jornada.clear()
+                    await baseLocal.visitas.clear()
                     this.cargando = false
 
                     return null
                 }
 
-                const [clientes, productos] = await Promise.all([
+                // Si la salida de hoy no es la que estaba guardada, las
+                // paradas de ayer no tienen nada que hacer aquí.
+                const guardada = await baseLocal.jornada.toCollection().first()
+                const esOtraSalida = guardada?.id !== jornada.id
+
+                const [clientes, productos, visitas] = await Promise.all([
                     api.get('/clientes', {
                         params: {
                             ruta_id: jornada.ruta.id,
@@ -112,11 +139,20 @@ export const usarRuta = defineStore('ruta', {
                         },
                     }),
                     api.get('/productos', { params: { solo_vendibles: 1 } }),
+                    // Lo que ya se anotó: si se reinstala la app a media
+                    // mañana, el repartidor no pierde por dónde iba.
+                    api.get(`/jornadas/${jornada.id}/visitas`),
                 ])
 
                 await baseLocal.transaction(
                     'rw',
-                    [baseLocal.jornada, baseLocal.clientes, baseLocal.productos, baseLocal.estado],
+                    [
+                        baseLocal.jornada,
+                        baseLocal.clientes,
+                        baseLocal.productos,
+                        baseLocal.estado,
+                        baseLocal.visitas,
+                    ],
                     async () => {
                         await baseLocal.jornada.clear()
                         await baseLocal.jornada.put(jornada)
@@ -126,6 +162,23 @@ export const usarRuta = defineStore('ruta', {
 
                         await baseLocal.productos.clear()
                         await baseLocal.productos.bulkPut(productos.data.data)
+
+                        if (esOtraSalida) {
+                            await baseLocal.visitas.clear()
+                        }
+
+                        // No se borran las de este celular que aún no han
+                        // salido de la cola: se escriben encima las que el
+                        // servidor ya tiene.
+                        await baseLocal.visitas.bulkPut(
+                            visitas.data.data.map((visita) => ({
+                                cliente_id: visita.cliente_id,
+                                resultado: visita.resultado,
+                                nota: visita.nota,
+                                hora: visita.hora,
+                                por_venta: Boolean(visita.venta_id),
+                            })),
+                        )
 
                         await baseLocal.estado.put({
                             clave: 'descargadoEn',
@@ -249,7 +302,67 @@ export const usarRuta = defineStore('ruta', {
 
             await this.anotarEnElCelular(cliente, envasesEntregados - envasesRecibidos)
 
+            // Venderle es haberle pasado. El servidor lo anota solo al
+            // recibir la venta; aquí se escribe para que el repartidor lo
+            // vea de una vez, con señal o sin ella.
+            if (cliente) {
+                await this.recordarLaParada(cliente.id, RESULTADOS.VISITADO, null, null, true)
+            }
+
             return uuid
+        },
+
+        /**
+         * Marca una parada que no terminó en venta: no estaba, no quiso,
+         * o lo que sea que haya pasado. Sale con la cola, igual que todo
+         * lo demás que se registra en la calle.
+         */
+        async anotarVisita({ cliente, resultado, nota }) {
+            const sincronizacion = usarSincronizacion()
+            const hora = new Date().toISOString()
+
+            await sincronizacion.encolar(
+                'visita',
+                {
+                    jornada_ruta_id: this.jornada.id,
+                    cliente_id: cliente.id,
+                    resultado,
+                    nota: nota || null,
+                    hora,
+                },
+                { cliente: cliente.nombre, resultado },
+            )
+
+            await this.recordarLaParada(cliente.id, resultado, nota ?? null, hora)
+        },
+
+        /** Quitar la marca: se tocó por error, o al final sí se le pasó. */
+        async borrarVisita(clienteId) {
+            await baseLocal.visitas.delete(clienteId)
+
+            const { [clienteId]: _, ...resto } = this.visitas
+
+            this.visitas = resto
+        },
+
+        /**
+         * Deja la parada escrita en el celular. Se hace aparte de la cola
+         * a propósito: lo que el repartidor ve no puede depender de que
+         * haya señal.
+         */
+        async recordarLaParada(clienteId, resultado, nota = null, hora = null, porVenta = false) {
+            const visita = {
+                cliente_id: clienteId,
+                resultado,
+                nota,
+                hora: hora ?? new Date().toISOString(),
+                // La parada que cerró una venta no se deshace a mano.
+                por_venta: porVenta,
+            }
+
+            await baseLocal.visitas.put(visita)
+
+            this.visitas = { ...this.visitas, [clienteId]: visita }
         },
 
         async registrarCobro({ cliente, monto, formaPago, referencia, esAnticipo }) {

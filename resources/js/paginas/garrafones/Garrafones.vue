@@ -1,7 +1,7 @@
 <script setup>
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { api, erroresDeValidacion, mensajeDeError } from '../../lib/api'
-import { numero, quetzales } from '../../lib/formato'
+import { numero, plural, quetzales } from '../../lib/formato'
 import EncabezadoPagina from '../../componentes/EncabezadoPagina.vue'
 import Estado from '../../componentes/Estado.vue'
 import Paginacion from '../../componentes/Paginacion.vue'
@@ -204,13 +204,13 @@ onMounted(() => {
                     <TarjetaIndicador
                         titulo="Prestados"
                         :valor="numero(resumen.prestados)"
-                        :nota="`En poder de ${resumen.clientes_con_garrafones} cliente(s)`"
+                        :nota="`En poder de ${plural(resumen.clientes_con_garrafones, 'cliente')}`"
                     />
                     <TarjetaIndicador
                         titulo="Sin movimiento"
                         :valor="numero(resumen.sin_movimiento_hace_mucho)"
                         :nota="resumen.clientes_sin_movimiento
-                            ? `${resumen.clientes_sin_movimiento} cliente(s) hace +${resumen.dias_para_reclamar} días`
+                            ? `${plural(resumen.clientes_sin_movimiento, 'cliente')} hace +${resumen.dias_para_reclamar} días`
                             : 'Todos con movimiento reciente'"
                         :tono="resumen.sin_movimiento_hace_mucho ? 'atencion' : 'bien'"
                     />

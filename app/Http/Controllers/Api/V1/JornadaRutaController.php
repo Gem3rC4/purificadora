@@ -91,11 +91,17 @@ class JornadaRutaController extends Controller
      */
     private function jornadaCompleta(JornadaRuta $jornada): JornadaRutaResource
     {
-        return new JornadaRutaResource($jornada->load([
+        $jornada->load([
             'ruta', 'repartidor', 'ayudante', 'vehiculo',
             'carga.producto', 'conteoEfectivo',
             'ventas.cliente', 'ventas.items.producto',
-        ]));
+            'visitas.cliente',
+        ]);
+
+        // Cuántas casas tiene la ruta: es el denominador de «32 de 80».
+        $jornada->ruta?->loadCount(['clientes' => fn ($q) => $q->where('activo', true)]);
+
+        return new JornadaRutaResource($jornada);
     }
 
     /**

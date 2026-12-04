@@ -5,6 +5,7 @@ namespace App\Http\Resources\V1;
 use App\Models\Cliente;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
+use Illuminate\Support\Carbon;
 
 /** @mixin Cliente */
 class ClienteResource extends JsonResource
@@ -57,6 +58,24 @@ class ClienteResource extends JsonResource
             'ultimo_movimiento' => $this->when(
                 $this->resource->offsetExists('ultimo_movimiento'),
                 fn () => $this->ultimo_movimiento,
+            ),
+
+            /*
+             * Cuándo fue la última vez que compró. Es lo que delata al
+             * cliente que se fue con la competencia sin avisar.
+             */
+            // array_key_exists y no offsetExists: el cliente que nunca
+            // ha comprado trae el campo en nulo, y offsetExists lo daría
+            // por ausente, que es justo lo contrario de lo que pasa.
+            'ultima_compra' => $this->when(
+                array_key_exists('ultima_compra', $this->resource->getAttributes()),
+                fn () => $this->ultima_compra,
+            ),
+            'dias_sin_comprar' => $this->when(
+                array_key_exists('ultima_compra', $this->resource->getAttributes()),
+                fn () => $this->ultima_compra
+                    ? (int) Carbon::parse($this->ultima_compra)->startOfDay()->diffInDays(today())
+                    : null,
             ),
 
             'precios_especiales' => PrecioClienteResource::collection(

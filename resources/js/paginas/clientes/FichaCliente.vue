@@ -4,6 +4,7 @@ import { useRoute } from 'vue-router'
 import { api, erroresDeValidacion, mensajeDeError } from '../../lib/api'
 import { usarSesion } from '../../almacenes/sesion'
 import { numero, quetzales } from '../../lib/formato'
+import { enlaceDeMapa, tieneUbicacion } from '../../lib/ubicacion'
 import EncabezadoPagina from '../../componentes/EncabezadoPagina.vue'
 import Estado from '../../componentes/Estado.vue'
 
@@ -221,7 +222,31 @@ onMounted(cargar)
                             </div>
                             <div v-if="cliente.direccion">
                                 <dt class="text-slate-500">Dirección</dt>
-                                <dd class="font-medium text-agua-950">{{ cliente.direccion }}</dd>
+                                <dd class="font-medium text-agua-950">
+                                    {{ cliente.direccion }}
+                                    <a
+                                        v-if="enlaceDeMapa(cliente)"
+                                        :href="enlaceDeMapa(cliente)"
+                                        target="_blank"
+                                        rel="noopener"
+                                        class="ml-2 font-semibold text-marca-600 hover:text-marca-700"
+                                    >
+                                        Cómo llegar
+                                    </a>
+                                </dd>
+                            </div>
+                            <div v-else-if="tieneUbicacion(cliente)">
+                                <dt class="text-slate-500">Ubicación</dt>
+                                <dd class="font-medium">
+                                    <a
+                                        :href="enlaceDeMapa(cliente)"
+                                        target="_blank"
+                                        rel="noopener"
+                                        class="text-marca-600 hover:text-marca-700"
+                                    >
+                                        Cómo llegar
+                                    </a>
+                                </dd>
                             </div>
                             <div v-if="cliente.referencia">
                                 <dt class="text-slate-500">Referencia</dt>

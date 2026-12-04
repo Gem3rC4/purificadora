@@ -29,6 +29,28 @@ const conSaldo = ref(false)
 const conGarrafones = ref(false)
 const incluirInactivos = ref(false)
 
+/*
+ * «Dejaron de comprar». Llega con el número de días puesto desde la
+ * alerta del inicio, para que al tocarla ya aparezca la lista hecha.
+ */
+const sinComprar = ref(route.query.sin_comprar ? Number(route.query.sin_comprar) : 0)
+const DIAS_SIN_COMPRAR = 30
+
+/** Cuándo compró por última vez, dicho como lo diría una persona. */
+function ultimaCompra(cliente) {
+    const dias = cliente.dias_sin_comprar
+
+    if (dias === null || dias === undefined) {
+        return 'Nunca'
+    }
+
+    if (dias === 0) {
+        return 'Hoy'
+    }
+
+    return dias === 1 ? 'Ayer' : `hace ${numero(dias)} días`
+}
+
 const TIPOS = {
     casa: 'Casa',
     tienda: 'Tienda',
@@ -37,7 +59,13 @@ const TIPOS = {
 }
 
 const hayFiltros = computed(
-    () => buscar.value || rutaId.value || tipo.value || conSaldo.value || conGarrafones.value || incluirInactivos.value,
+    () => buscar.value
+        || rutaId.value
+        || tipo.value
+        || conSaldo.value
+        || conGarrafones.value
+        || incluirInactivos.value
+        || sinComprar.value,
 )
 
 async function cargar() {
@@ -53,6 +81,7 @@ async function cargar() {
                 con_saldo: conSaldo.value || undefined,
                 con_garrafones: conGarrafones.value || undefined,
                 incluir_inactivos: incluirInactivos.value || undefined,
+                sin_comprar_dias: sinComprar.value || undefined,
                 page: pagina.value,
             },
         })
@@ -87,7 +116,7 @@ watch(buscar, () => {
     }, 350)
 })
 
-watch([rutaId, tipo, conSaldo, conGarrafones, incluirInactivos], () => {
+watch([rutaId, tipo, conSaldo, conGarrafones, incluirInactivos, sinComprar], () => {
     pagina.value = 1
     cargar()
 })
@@ -105,6 +134,7 @@ function limpiarFiltros() {
     conSaldo.value = false
     conGarrafones.value = false
     incluirInactivos.value = false
+    sinComprar.value = 0
 }
 
 onMounted(() => {
@@ -178,6 +208,15 @@ onMounted(() => {
                     <input v-model="incluirInactivos" type="checkbox" class="size-4 rounded border-slate-300 text-marca-600 focus:ring-marca-300">
                     <span class="text-slate-700">Incluir dados de baja</span>
                 </label>
+                <label class="flex items-center gap-2">
+                    <input
+                        :checked="Boolean(sinComprar)"
+                        type="checkbox"
+                        class="size-4 rounded border-slate-300 text-marca-600 focus:ring-marca-300"
+                        @change="sinComprar = $event.target.checked ? DIAS_SIN_COMPRAR : 0"
+                    >
+                    <span class="text-slate-700">Dejaron de comprar (+{{ DIAS_SIN_COMPRAR }} días)</span>
+                </label>
 
                 <button
                     v-if="hayFiltros"
@@ -221,7 +260,7 @@ onMounted(() => {
                 </template>
 
                 <div class="relative -mx-5 overflow-x-auto px-5">
-                    <table class="w-full min-w-[760px] text-sm">
+                    <table class="w-full min-w-[880px] text-sm">
                         <thead>
                             <tr class="border-b border-slate-200 text-left text-slate-500">
                                 <th class="pb-3 pr-3 font-medium">Cliente</th>
@@ -229,6 +268,7 @@ onMounted(() => {
                                 <th class="pb-3 pr-3 font-medium">Ruta</th>
                                 <th class="pb-3 pr-3 text-right font-medium">Debe</th>
                                 <th class="pb-3 pr-3 text-right font-medium">Garrafones</th>
+                                <th class="pb-3 pr-3 font-medium">Última compra</th>
                                 <th class="pb-3 font-medium"><span class="sr-only">Acciones</span></th>
                             </tr>
                         </thead>
@@ -257,6 +297,17 @@ onMounted(() => {
                                 <td class="cifras py-3 pr-3 text-right">
                                     <span :class="cliente.garrafones_prestados > 0 ? 'font-semibold text-agua-950' : 'text-slate-400'">
                                         {{ cliente.garrafones_prestados > 0 ? numero(cliente.garrafones_prestados) : '—' }}
+                                    </span>
+                                </td>
+                                <td class="py-3 pr-3 whitespace-nowrap">
+                                    <span
+                                        :class="cliente.dias_sin_comprar === null
+                                            || cliente.dias_sin_comprar === undefined
+                                            || cliente.dias_sin_comprar >= DIAS_SIN_COMPRAR
+                                            ? 'font-semibold text-amber-700'
+                                            : 'text-slate-600'"
+                                    >
+                                        {{ ultimaCompra(cliente) }}
                                     </span>
                                 </td>
                                 <td class="py-3 text-right whitespace-nowrap">

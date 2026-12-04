@@ -23,6 +23,28 @@ baseLocal.version(1).stores({
     estado: 'clave',
 })
 
+/*
+ * Las paradas del día. Van en su propia tabla y no en la del cliente
+ * porque son del día, no del cliente: mañana hay que empezar de cero
+ * sin tocar el catálogo que se descargó.
+ */
+baseLocal.version(2).stores({
+    clientes: 'id, nombre, ruta_id',
+    productos: 'id',
+    jornada: 'id',
+    pendientes: '++orden, uuid, estado, tipo',
+    estado: 'clave',
+    visitas: 'cliente_id',
+})
+
+/** Lo que pudo pasar en una casa. Igual que en el servidor. */
+export const RESULTADOS = {
+    VISITADO: 'visitado',
+    NO_ESTABA: 'no_estaba',
+    NO_QUISO: 'no_quiso',
+    OTRO: 'otro',
+}
+
 export const ESTADOS = {
     PENDIENTE: 'pendiente',
     ENVIANDO: 'enviando',
@@ -35,6 +57,7 @@ export const TIPOS = {
     COBRO: 'cobro',
     PEDIDO: 'pedido',
     GASTO: 'gasto',
+    VISITA: 'visita',
 }
 
 const RUTAS = {
@@ -42,6 +65,7 @@ const RUTAS = {
     [TIPOS.COBRO]: '/cobros',
     [TIPOS.PEDIDO]: '/pedidos',
     [TIPOS.GASTO]: '/gastos',
+    [TIPOS.VISITA]: '/visitas',
 }
 
 export function rutaDe(tipo) {
@@ -52,7 +76,14 @@ export function rutaDe(tipo) {
 export async function olvidarTodo() {
     await baseLocal.transaction(
         'rw',
-        [baseLocal.clientes, baseLocal.productos, baseLocal.jornada, baseLocal.pendientes, baseLocal.estado],
+        [
+            baseLocal.clientes,
+            baseLocal.productos,
+            baseLocal.jornada,
+            baseLocal.pendientes,
+            baseLocal.estado,
+            baseLocal.visitas,
+        ],
         async () => {
             await Promise.all([
                 baseLocal.clientes.clear(),
@@ -60,6 +91,7 @@ export async function olvidarTodo() {
                 baseLocal.jornada.clear(),
                 baseLocal.pendientes.clear(),
                 baseLocal.estado.clear(),
+                baseLocal.visitas.clear(),
             ])
         },
     )

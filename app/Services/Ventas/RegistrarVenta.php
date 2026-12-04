@@ -13,6 +13,8 @@ use App\Models\Pedido;
 use App\Models\Producto;
 use App\Models\User;
 use App\Models\Venta;
+use App\Models\VisitaRuta;
+use App\Services\Rutas\AnotarVisita;
 use App\Services\Rutas\RecalcularJornada;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
@@ -27,7 +29,10 @@ use Illuminate\Support\Facades\DB;
  */
 class RegistrarVenta
 {
-    public function __construct(private readonly RecalcularJornada $recalcularJornada) {}
+    public function __construct(
+        private readonly RecalcularJornada $recalcularJornada,
+        private readonly AnotarVisita $anotarVisita,
+    ) {}
 
     public function __invoke(DatosVenta $datos, User $usuario): Venta
     {
@@ -98,11 +103,32 @@ class RegistrarVenta
             $this->cerrarPedido($datos, $venta);
 
             if ($jornada) {
+                $this->cerrarLaParada($venta, $jornada, $cliente, $usuario);
                 ($this->recalcularJornada)($jornada);
             }
 
             return $venta->load('items.producto', 'cliente');
         });
+    }
+
+    /**
+     * Venderle a alguien es haberle pasado: la parada se cierra sola,
+     * sin que el repartidor tenga que marcarla aparte.
+     */
+    private function cerrarLaParada(Venta $venta, JornadaRuta $jornada, ?Cliente $cliente, User $usuario): void
+    {
+        if (! $cliente) {
+            return;
+        }
+
+        ($this->anotarVisita)(
+            jornada: $jornada,
+            cliente: $cliente,
+            resultado: VisitaRuta::RESULTADO_VISITADO,
+            usuario: $usuario,
+            venta: $venta,
+            hora: $venta->fecha_hora,
+        );
     }
 
     /** Bloquea la fila del cliente: su saldo y sus garrafones van a cambiar. */

@@ -107,3 +107,15 @@ export function iniciales(nombreCompleto) {
         .map((parte) => parte.charAt(0).toUpperCase())
         .join('')
 }
+
+/**
+ * «1 cliente» o «3 clientes», nunca «1 cliente(s)».
+ *
+ * Los paréntesis son de formulario, no de alguien hablando, y en una
+ * pantalla que se lee de reojo estorban más de lo que ahorran.
+ */
+export function plural(cantidad, singular, muchos) {
+    const n = Number(cantidad) || 0
+
+    return `${numero(n)} ${n === 1 ? singular : muchos ?? `${singular}s`}`
+}

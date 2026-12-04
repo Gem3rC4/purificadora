@@ -26,6 +26,15 @@ class InicioController extends Controller
 {
     private const DIAS_PARA_RECLAMAR_GARRAFON = 30;
 
+    /**
+     * A partir de cuándo un cliente se considera perdido.
+     *
+     * Un mes es lo que aguanta una casa con un garrafón: si lleva más
+     * sin pedir, o se fue con otra purificadora o se le olvidó, y en
+     * los dos casos conviene que alguien lo llame.
+     */
+    private const DIAS_SIN_COMPRAR = 30;
+
     public function __invoke(): JsonResponse
     {
         $hoy = today();
@@ -150,6 +159,7 @@ class InicioController extends Controller
                     'titulo' => "{$jornada->ruta?->nombre} con faltante de Q ".number_format((float) $jornada->faltante, 2),
                     'detalle' => "Revisar cuadre con {$jornada->repartidor?->nombre}",
                     'jornada_ruta_id' => $jornada->id,
+                    'ir_a' => "/rutas/{$jornada->id}",
                 ];
             }
         }
@@ -174,6 +184,7 @@ class InicioController extends Controller
                 'detalle' => $cuantos > 1
                     ? "{$primero} y ".($cuantos - 1).' más'
                     : $primero,
+                'ir_a' => '/creditos',
             ];
         }
 
@@ -185,6 +196,23 @@ class InicioController extends Controller
                 'nivel' => 'aviso',
                 'titulo' => "{$sinDevolver} garrafones sin devolver hace +".self::DIAS_PARA_RECLAMAR_GARRAFON.' días',
                 'detalle' => 'Revisar con los clientes antes de perderlos',
+                'ir_a' => '/garrafones',
+            ];
+        }
+
+        $dormidos = $this->clientesQueDejaronDeComprar();
+
+        if ($dormidos > 0) {
+            $alertas[] = [
+                'tipo' => 'clientes_dormidos',
+                'nivel' => 'aviso',
+                'titulo' => $dormidos === 1
+                    ? 'Un cliente no compra hace +'.self::DIAS_SIN_COMPRAR.' días'
+                    : "{$dormidos} clientes no compran hace +".self::DIAS_SIN_COMPRAR.' días',
+                'detalle' => $dormidos === 1
+                    ? 'Llamarlo antes de darlo por perdido'
+                    : 'Llamarlos antes de darlos por perdidos',
+                'ir_a' => '/clientes?sin_comprar='.self::DIAS_SIN_COMPRAR,
             ];
         }
 
@@ -201,10 +229,30 @@ class InicioController extends Controller
                 'titulo' => "Queda poco de «{$producto->nombre}»",
                 'detalle' => "Existencia: {$producto->existencia} · mínimo: {$producto->existencia_minima}",
                 'producto_id' => $producto->id,
+                'ir_a' => '/bodega',
             ];
         }
 
         return $alertas;
+    }
+
+    /**
+     * Cuántos clientes activos llevan más de un mes sin comprar.
+     *
+     * Se cuenta igual al que nunca compró si ya lleva más de ese tiempo
+     * dado de alta: ese también se está perdiendo.
+     */
+    private function clientesQueDejaronDeComprar(): int
+    {
+        $corte = today()->subDays(self::DIAS_SIN_COMPRAR);
+
+        return Cliente::activos()
+            ->whereDoesntHave('ventas', fn ($v) => $v->activas()->where('fecha_hora', '>=', $corte))
+            ->where(function ($q) use ($corte) {
+                $q->whereHas('ventas', fn ($v) => $v->activas())
+                    ->orWhere('created_at', '<', $corte);
+            })
+            ->count();
     }
 
     /**

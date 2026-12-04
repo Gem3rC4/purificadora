@@ -1,7 +1,7 @@
 <script setup>
 import { onMounted, ref, watch } from 'vue'
 import { api, mensajeDeError } from '../../lib/api'
-import { numero, quetzales } from '../../lib/formato'
+import { numero, plural, quetzales } from '../../lib/formato'
 import EncabezadoPagina from '../../componentes/EncabezadoPagina.vue'
 import Estado from '../../componentes/Estado.vue'
 import Paginacion from '../../componentes/Paginacion.vue'
@@ -85,13 +85,13 @@ onMounted(() => cargar())
                     <TarjetaIndicador
                         titulo="Por cobrar"
                         :valor="quetzales(resumen.por_cobrar)"
-                        :nota="`${resumen.clientes_con_saldo} cliente(s) con saldo`"
+                        :nota="`${plural(resumen.clientes_con_saldo, 'cliente')} con saldo`"
                     />
                     <TarjetaIndicador
                         titulo="Vencido"
                         :valor="quetzales(resumen.vencido)"
                         :nota="resumen.clientes_vencidos
-                            ? `${resumen.clientes_vencidos} cliente(s) con pago atrasado`
+                            ? `${plural(resumen.clientes_vencidos, 'cliente')} con pago atrasado`
                             : 'Nadie atrasado'"
                         :tono="resumen.vencido > 0 ? 'atencion' : 'bien'"
                     />

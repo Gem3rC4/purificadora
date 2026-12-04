@@ -24,6 +24,7 @@ use App\Http\Controllers\Api\V1\RutaController;
 use App\Http\Controllers\Api\V1\UsuarioController;
 use App\Http\Controllers\Api\V1\VehiculoController;
 use App\Http\Controllers\Api\V1\VentaController;
+use App\Http\Controllers\Api\V1\VisitaRutaController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->name('api.v1.')->group(function () {
@@ -80,6 +81,17 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
 
         Route::put('jornadas/{jornada}/regreso', [JornadaRutaController::class, 'regreso'])
             ->name('jornadas.regreso');
+
+        /*
+         * Las paradas del día: a quién ya se le pasó y a quién no. Las
+         * anota el repartidor desde la calle, así que viven aquí y no
+         * detrás del rol de oficina.
+         */
+        Route::get('jornadas/{jornada}/visitas', [VisitaRutaController::class, 'index'])
+            ->name('jornadas.visitas');
+
+        Route::post('visitas', [VisitaRutaController::class, 'store'])
+            ->name('visitas.store');
 
         /*
          * Créditos y cobros. El repartidor cobra en la ruta; anular un

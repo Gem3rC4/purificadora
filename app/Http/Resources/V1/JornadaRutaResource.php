@@ -3,6 +3,7 @@
 namespace App\Http\Resources\V1;
 
 use App\Models\JornadaRuta;
+use App\Models\VisitaRuta;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -90,6 +91,28 @@ class JornadaRutaResource extends JsonResource
                     'cantidad' => $fila->cantidad,
                     'subtotal' => $fila->subtotal,
                 ])),
+
+            /*
+             * Las paradas del día. Sin esto, un día flojo no se podía
+             * explicar: no se sabía si el camión salió poco o si salió
+             * y no encontró a nadie en la casa.
+             */
+            'paradas' => $this->whenLoaded('visitas', fn () => [
+                'clientes_en_ruta' => $this->ruta?->clientes_count,
+                'atendidas' => $this->visitas
+                    ->where('resultado', VisitaRuta::RESULTADO_VISITADO)
+                    ->count(),
+                'no_estaba' => $this->visitas
+                    ->where('resultado', VisitaRuta::RESULTADO_NO_ESTABA)
+                    ->count(),
+                'no_quiso' => $this->visitas
+                    ->where('resultado', VisitaRuta::RESULTADO_NO_QUISO)
+                    ->count(),
+                'otro' => $this->visitas
+                    ->where('resultado', VisitaRuta::RESULTADO_OTRO)
+                    ->count(),
+                'detalle' => VisitaRutaResource::collection($this->visitas->sortBy('hora')->values()),
+            ]),
 
             'ventas' => VentaResource::collection($this->whenLoaded('ventas')),
         ];

@@ -7,6 +7,7 @@ use App\Http\Requests\V1\GuardarClienteRequest;
 use App\Http\Resources\V1\ClienteResource;
 use App\Models\Cliente;
 use App\Models\PrecioCliente;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
@@ -30,6 +31,8 @@ class ClienteController extends Controller
             'con_saldo' => ['nullable', 'boolean'],
             'con_garrafones' => ['nullable', 'boolean'],
             'incluir_inactivos' => ['nullable', 'boolean'],
+            // Los que dejaron de comprar: se pierden en silencio.
+            'sin_comprar_dias' => ['nullable', 'integer', 'min:1', 'max:3650'],
             'con_precios' => ['nullable', 'boolean'],
             'por_pagina' => ['nullable', 'integer', 'min:1', 'max:200'],
         ]);
@@ -53,6 +56,13 @@ class ClienteController extends Controller
             ->when($validado['tipo'] ?? null, fn ($q, $tipo) => $q->where('tipo', $tipo))
             ->when($validado['con_saldo'] ?? false, fn ($q) => $q->where('saldo_credito', '>', 0))
             ->when($validado['con_garrafones'] ?? false, fn ($q) => $q->where('garrafones_prestados', '>', 0))
+            ->when(
+                $validado['sin_comprar_dias'] ?? null,
+                fn ($q, $dias) => $this->dejaronDeComprar($q, (int) $dias),
+            )
+            // La última compra se enseña siempre: sin ella la lista de
+            // dormidos no dice desde cuándo.
+            ->withMax(['ventas as ultima_compra' => fn ($q) => $q->activas()], 'fecha_hora')
             ->when(! ($validado['incluir_inactivos'] ?? false), fn ($q) => $q->activos())
             ->orderBy('orden_en_ruta')
             ->orderBy('nombre')
@@ -60,6 +70,30 @@ class ClienteController extends Controller
             ->withQueryString();
 
         return ClienteResource::collection($clientes);
+    }
+
+    /**
+     * Los que no compran desde hace tanto.
+     *
+     * Cuenta también al que nunca compró, siempre que lleve dado de alta
+     * más de ese tiempo: un cliente que se anotó hace tres meses y nunca
+     * pidió agua está igual de perdido que el que dejó de pedir.
+     *
+     * @param  Builder<Cliente>  $consulta
+     */
+    private function dejaronDeComprar($consulta, int $dias): void
+    {
+        $corte = now()->subDays($dias);
+
+        $consulta->where(function ($q) use ($corte) {
+            $q->whereDoesntHave('ventas', fn ($v) => $v->activas()->where('fecha_hora', '>=', $corte))
+                ->where(function ($sub) use ($corte) {
+                    $sub->whereHas('ventas', fn ($v) => $v->activas())
+                        ->orWhere('created_at', '<', $corte);
+                });
+        })
+            ->reorder()
+            ->orderByRaw('ultima_compra asc nulls last');
     }
 
     public function store(GuardarClienteRequest $request): JsonResponse

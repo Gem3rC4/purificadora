@@ -2,6 +2,7 @@
 import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { api, erroresDeValidacion, mensajeDeError } from '../../lib/api'
+import { enlaceDeMapa, ubicacionDeAhora } from '../../lib/ubicacion'
 import EncabezadoPagina from '../../componentes/EncabezadoPagina.vue'
 import Campo from '../../componentes/Campo.vue'
 import Estado from '../../componentes/Estado.vue'
@@ -35,6 +36,8 @@ const formulario = reactive({
     direccion: '',
     referencia: '',
     municipio: '',
+    latitud: '',
+    longitud: '',
     ruta_id: '',
     orden_en_ruta: '',
     permite_credito: false,
@@ -44,6 +47,36 @@ const formulario = reactive({
     notas: '',
     activo: true,
 })
+
+/*
+ * Tomar la ubicación con el aparato. Solo sirve estando ahí: si alguien
+ * lo toca desde la oficina guardaría el punto de la planta, así que se
+ * dice en la ayuda del campo para qué es.
+ */
+const tomandoUbicacion = ref(false)
+const errorDeUbicacion = ref('')
+
+async function tomarUbicacion() {
+    tomandoUbicacion.value = true
+    errorDeUbicacion.value = ''
+
+    try {
+        const { latitud, longitud } = await ubicacionDeAhora()
+
+        formulario.latitud = latitud
+        formulario.longitud = longitud
+    } catch (e) {
+        errorDeUbicacion.value = e.message
+    } finally {
+        tomandoUbicacion.value = false
+    }
+}
+
+function quitarUbicacion() {
+    formulario.latitud = ''
+    formulario.longitud = ''
+    errorDeUbicacion.value = ''
+}
 
 // Al apagar el crédito se limpia el límite: dejarlo puesto haría creer
 // que sigue autorizado.
@@ -82,6 +115,8 @@ async function cargar() {
                 direccion: cliente.direccion ?? '',
                 referencia: cliente.referencia ?? '',
                 municipio: cliente.municipio ?? '',
+                latitud: cliente.latitud ?? '',
+                longitud: cliente.longitud ?? '',
                 ruta_id: cliente.ruta_id ?? '',
                 orden_en_ruta: cliente.orden_en_ruta ?? '',
                 permite_credito: cliente.credito.permite,
@@ -242,6 +277,48 @@ onMounted(cargar)
                                 <input :id="id" v-model="formulario.referencia" type="text" placeholder="Frente a la iglesia" :class="claseDe(invalido)">
                             </template>
                         </Campo>
+
+                        <!--
+                            El punto en el mapa. En aldea no hay nombres
+                            de calle: el repartidor nuevo que no conoce
+                            la ruta llega por aquí o no llega.
+                        -->
+                        <div class="sm:col-span-2">
+                            <p class="mb-1 text-sm font-medium text-agua-950">Ubicación en el mapa</p>
+                            <div class="flex flex-wrap items-center gap-3">
+                                <button
+                                    type="button"
+                                    :disabled="tomandoUbicacion"
+                                    class="rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-semibold text-agua-900 transition hover:border-marca-300 disabled:opacity-60"
+                                    @click="tomarUbicacion"
+                                >
+                                    {{ tomandoUbicacion ? 'Tomando…' : 'Usar donde estoy ahora' }}
+                                </button>
+
+                                <template v-if="formulario.latitud && formulario.longitud">
+                                    <a
+                                        :href="enlaceDeMapa(formulario)"
+                                        target="_blank"
+                                        rel="noopener"
+                                        class="text-sm font-semibold text-marca-600 hover:text-marca-700"
+                                    >
+                                        Ver el punto
+                                    </a>
+                                    <button
+                                        type="button"
+                                        class="text-sm font-medium text-slate-500 hover:text-red-700"
+                                        @click="quitarUbicacion"
+                                    >
+                                        Quitar
+                                    </button>
+                                </template>
+                                <span v-else class="text-sm text-slate-500">Sin punto guardado</span>
+                            </div>
+                            <p v-if="errorDeUbicacion" class="mt-1 text-sm text-red-700">{{ errorDeUbicacion }}</p>
+                            <p v-else class="mt-1 text-sm text-slate-500">
+                                Tómela con el celular, parado frente a la casa del cliente.
+                            </p>
+                        </div>
 
                         <Campo etiqueta="Ruta" :error="errores.ruta_id">
                             <template #default="{ id, invalido }">

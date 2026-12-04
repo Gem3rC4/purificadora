@@ -14,6 +14,14 @@ const sesion = usarSesion()
 /** Billetes y monedas que circulan en Guatemala, de mayor a menor. */
 const DENOMINACIONES = [200, 100, 50, 20, 10, 5, 1, 0.5, 0.25]
 
+/** Cómo se lee en la oficina lo que el repartidor marcó en la calle. */
+const COMO_QUEDO = {
+    visitado: 'Se le pasó',
+    no_estaba: 'No estaba',
+    no_quiso: 'No quiso',
+    otro: 'Otro',
+}
+
 const jornada = ref(null)
 const cargando = ref(true)
 const error = ref('')
@@ -28,6 +36,22 @@ const errorAlGuardar = ref('')
  * correcta, justo en el momento en que es más fácil equivocarse. Desde
  * aquí la ruta y el repartidor van puestos solos.
  */
+/** Las casas por las que pasó y no terminaron en entrega. */
+const paradasFallidas = computed(() =>
+    (jornada.value?.paradas?.detalle ?? []).filter((parada) => parada.resultado !== 'visitado'),
+)
+
+/** Las que ni siquiera se tocaron: ahí es donde se fue el día. */
+const sinPasar = computed(() => {
+    const paradas = jornada.value?.paradas
+
+    if (! paradas) {
+        return 0
+    }
+
+    return Math.max((paradas.clientes_en_ruta ?? 0) - paradas.detalle.length, 0)
+})
+
 const gastos = ref([])
 const categorias = ref([])
 const gasto = reactive({
@@ -761,6 +785,76 @@ onMounted(cargar)
                             </form>
                         </div>
                     </template>
+                </section>
+
+                <!-- Paradas -->
+                <section
+                    v-if="jornada.paradas"
+                    class="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200/70"
+                >
+                    <header class="mb-4">
+                        <h2 class="text-lg font-semibold text-agua-950">
+                            Paradas del día
+                            <span class="font-normal text-slate-500">
+                                ({{ numero(jornada.paradas.detalle.length) }} de
+                                {{ numero(jornada.paradas.clientes_en_ruta ?? 0) }} casas)
+                            </span>
+                        </h2>
+                        <p class="text-sm text-slate-500">
+                            Un día flojo se explica aquí: si el camión no salió, o si salió y no
+                            encontró a nadie.
+                        </p>
+                    </header>
+
+                    <div class="mb-5 grid gap-3 sm:grid-cols-4">
+                        <div class="rounded-xl bg-emerald-50 px-4 py-3">
+                            <p class="text-xs text-emerald-900">Atendidas</p>
+                            <p class="cifras text-xl font-bold text-emerald-900">
+                                {{ numero(jornada.paradas.atendidas) }}
+                            </p>
+                        </div>
+                        <div class="rounded-xl bg-slate-50 px-4 py-3">
+                            <p class="text-xs text-slate-600">No estaba</p>
+                            <p class="cifras text-xl font-bold text-agua-950">
+                                {{ numero(jornada.paradas.no_estaba) }}
+                            </p>
+                        </div>
+                        <div class="rounded-xl bg-slate-50 px-4 py-3">
+                            <p class="text-xs text-slate-600">No quiso</p>
+                            <p class="cifras text-xl font-bold text-agua-950">
+                                {{ numero(jornada.paradas.no_quiso) }}
+                            </p>
+                        </div>
+                        <div class="rounded-xl bg-amber-50 px-4 py-3">
+                            <p class="text-xs text-amber-900">Sin pasar</p>
+                            <p class="cifras text-xl font-bold text-amber-900">
+                                {{ numero(sinPasar) }}
+                            </p>
+                        </div>
+                    </div>
+
+                    <p v-if="!paradasFallidas.length" class="text-sm text-slate-500">
+                        Todas las casas por las que pasó terminaron en entrega.
+                    </p>
+
+                    <ul v-else class="divide-y divide-slate-100 text-sm">
+                        <li
+                            v-for="parada in paradasFallidas"
+                            :key="parada.id"
+                            class="flex items-baseline justify-between gap-3 py-2.5"
+                        >
+                            <div class="min-w-0">
+                                <p class="truncate font-medium text-agua-950">
+                                    {{ parada.cliente?.nombre ?? 'Cliente' }}
+                                </p>
+                                <p v-if="parada.nota" class="truncate text-slate-500">{{ parada.nota }}</p>
+                            </div>
+                            <span class="shrink-0 text-slate-600">
+                                {{ COMO_QUEDO[parada.resultado] ?? parada.resultado }} ·
+                                {{ horaCorta(parada.hora) }}
+                            </span>
+                        </li>
+                    </ul>
                 </section>
 
                 <!-- Entregas -->

@@ -3,14 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { api, mensajeDeError } from '../lib/api'
 import { usarSesion } from '../almacenes/sesion'
-import {
-    fechaLarga,
-    numero,
-    primerNombre,
-    quetzales,
-    quetzalesCorto,
-    saludo,
-} from '../lib/formato'
+import { fechaLarga, numero, plural, primerNombre, quetzales, quetzalesCorto, saludo } from '../lib/formato'
 import TarjetaIndicador from '../componentes/TarjetaIndicador.vue'
 import GraficaVentas from '../componentes/GraficaVentas.vue'
 import Icono from '../componentes/Icono.vue'
@@ -316,7 +309,7 @@ function resumenDeCaja(ruta) {
                     titulo="Créditos por cobrar"
                     :valor="quetzalesCorto(indicadores.creditos_por_cobrar.total)"
                     :nota="indicadores.creditos_por_cobrar.clientes_vencidos
-                        ? `${indicadores.creditos_por_cobrar.clientes_vencidos} cliente(s) con pago vencido`
+                        ? `${plural(indicadores.creditos_por_cobrar.clientes_vencidos, 'cliente')} con pago vencido`
                         : 'Nadie con pago vencido'"
                     :tono="indicadores.creditos_por_cobrar.clientes_vencidos ? 'atencion' : 'bien'"
                 />
@@ -400,20 +393,27 @@ function resumenDeCaja(ruta) {
                     </p>
 
                     <ul v-else class="flex flex-col gap-3">
-                        <li
-                            v-for="(alerta, indice) in datos.alertas"
-                            :key="indice"
-                            class="flex gap-3 rounded-xl p-3"
-                            :class="alerta.nivel === 'urgente' ? 'bg-amber-50' : 'bg-slate-50'"
-                        >
-                            <span
-                                class="mt-1.5 size-2 shrink-0 rounded-full"
-                                :class="alerta.nivel === 'urgente' ? 'bg-amber-500' : 'bg-marca-500'"
-                            />
-                            <div class="min-w-0">
-                                <p class="text-sm font-semibold text-agua-950">{{ alerta.titulo }}</p>
-                                <p class="text-sm text-slate-600">{{ alerta.detalle }}</p>
-                            </div>
+                        <li v-for="(alerta, indice) in datos.alertas" :key="indice">
+                            <!-- Una alerta sin a dónde ir obliga a buscar a mano lo que avisa. -->
+                            <component
+                                :is="alerta.ir_a ? 'RouterLink' : 'div'"
+                                :to="alerta.ir_a"
+                                class="flex gap-3 rounded-xl p-3"
+                                :class="[
+                                    alerta.nivel === 'urgente' ? 'bg-amber-50' : 'bg-slate-50',
+                                    alerta.ir_a ? 'transition hover:ring-1 hover:ring-marca-300' : '',
+                                ]"
+                            >
+                                <span
+                                    class="mt-1.5 size-2 shrink-0 rounded-full"
+                                    :class="alerta.nivel === 'urgente' ? 'bg-amber-500' : 'bg-marca-500'"
+                                />
+                                <div class="min-w-0 flex-1">
+                                    <p class="text-sm font-semibold text-agua-950">{{ alerta.titulo }}</p>
+                                    <p class="text-sm text-slate-600">{{ alerta.detalle }}</p>
+                                </div>
+                                <span v-if="alerta.ir_a" class="shrink-0 text-marca-600" aria-hidden="true">›</span>
+                            </component>
                         </li>
                     </ul>
                 </section>

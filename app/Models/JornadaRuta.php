@@ -110,6 +110,12 @@ class JornadaRuta extends Model
         return $this->hasMany(Pedido::class);
     }
 
+    /** Las paradas del día: a quién se le pasó y qué pasó ahí. */
+    public function visitas(): HasMany
+    {
+        return $this->hasMany(VisitaRuta::class);
+    }
+
     public function estaCerrada(): bool
     {
         return $this->estado === self::ESTADO_CERRADA;
