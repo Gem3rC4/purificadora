@@ -46,7 +46,7 @@ class GastoController extends Controller
         ]);
 
         $gastos = Gasto::query()
-            ->with(['categoria', 'empleado', 'vehiculo'])
+            ->with(['categoria', 'proveedor', 'empleado', 'vehiculo'])
             ->when($validado['desde'] ?? null, fn ($q, $d) => $q->whereDate('fecha', '>=', $d))
             ->when($validado['hasta'] ?? null, fn ($q, $h) => $q->whereDate('fecha', '<=', $h))
             ->when($validado['categoria_gasto_id'] ?? null, fn ($q, $id) => $q->where('categoria_gasto_id', $id))
@@ -75,7 +75,10 @@ class GastoController extends Controller
 
         $consulta->where(function ($q) use ($patron) {
             $q->whereRaw('unaccent(descripcion) ilike unaccent(?)', [$patron])
-                ->orWhereRaw('unaccent(proveedor) ilike unaccent(?)', [$patron])
+                ->orWhereHas('proveedor', fn ($pr) => $pr->whereRaw(
+                    'unaccent(nombre) ilike unaccent(?)',
+                    [$patron],
+                ))
                 ->orWhere('numero_comprobante', 'ilike', $patron)
                 ->orWhereHas('categoria', fn ($c) => $c->whereRaw(
                     'unaccent(nombre) ilike unaccent(?)',
@@ -89,7 +92,7 @@ class GastoController extends Controller
         $datos = $request->validated();
 
         if (! empty($datos['uuid']) && $existente = Gasto::where('uuid', $datos['uuid'])->first()) {
-            return (new GastoResource($existente->load('categoria')))
+            return (new GastoResource($existente->load('categoria', 'proveedor')))
                 ->response()
                 ->setStatusCode(Response::HTTP_OK);
         }
@@ -106,12 +109,12 @@ class GastoController extends Controller
                 throw $e;
             }
 
-            return (new GastoResource($yaGuardado->load('categoria', 'empleado', 'vehiculo')))
+            return (new GastoResource($yaGuardado->load('categoria', 'proveedor', 'empleado', 'vehiculo')))
                 ->response()
                 ->setStatusCode(Response::HTTP_OK);
         }
 
-        return (new GastoResource($gasto->load('categoria', 'empleado', 'vehiculo')))
+        return (new GastoResource($gasto->load('categoria', 'proveedor', 'empleado', 'vehiculo')))
             ->response()
             ->setStatusCode(Response::HTTP_CREATED);
     }
@@ -124,13 +127,25 @@ class GastoController extends Controller
         return DB::transaction(function () use ($datos, $request) {
             $jornada = $this->jornadaAbierta($datos['jornada_ruta_id'] ?? null, $request->user());
 
-            if ($datos['pagado_de_caja'] ?? false) {
+            if (($datos['pagado_de_caja'] ?? false) && ($datos['forma_pago'] ?? null) !== 'credito') {
                 ($this->exigirCajaAbierta)((string) ($datos['fecha'] ?? today()->toDateString()), 'fecha');
             }
+
+            // «Al crédito» es una forma de pago, no una casilla aparte:
+            // así no puede quedar un gasto que se contradiga a sí mismo.
+            $alCredito = ($datos['forma_pago'] ?? null) === 'credito';
 
             $gasto = Gasto::create([
                 ...$datos,
                 'fecha' => $datos['fecha'] ?? today(),
+                'al_credito' => $alCredito,
+                /*
+                 * Lo que se compró al crédito todavía no ha salido de
+                 * ninguna gaveta: no tiene fecha de pago y no puede
+                 * marcarse como pagado de caja hasta que se salde.
+                 */
+                'fecha_pago' => $alCredito ? null : ($datos['fecha'] ?? today()),
+                'pagado_de_caja' => $alCredito ? false : ($datos['pagado_de_caja'] ?? false),
                 'registrado_por' => $request->user()->id,
             ]);
 
@@ -144,7 +159,7 @@ class GastoController extends Controller
 
     public function show(Gasto $gasto): GastoResource
     {
-        return new GastoResource($gasto->load('categoria', 'empleado', 'vehiculo'));
+        return new GastoResource($gasto->load('categoria', 'proveedor', 'empleado', 'vehiculo'));
     }
 
     public function update(GuardarGastoRequest $request, Gasto $gasto): GastoResource
@@ -173,7 +188,18 @@ class GastoController extends Controller
             // quedándose con el gasto descontado.
             $jornadaAnterior = $gasto->jornada_ruta_id;
 
-            $gasto->update($datos);
+            $alCredito = ($datos['forma_pago'] ?? $gasto->forma_pago) === 'credito';
+
+            $gasto->update([
+                ...$datos,
+                'al_credito' => $alCredito,
+                // Si deja de ser al crédito, se da por pagado ese día; y
+                // si pasa a serlo, la deuda vuelve a quedar abierta.
+                'fecha_pago' => $alCredito
+                    ? ($gasto->al_credito ? $gasto->fecha_pago : null)
+                    : ($gasto->fecha_pago ?? ($datos['fecha'] ?? $gasto->fecha)),
+                'pagado_de_caja' => $alCredito ? false : ($datos['pagado_de_caja'] ?? false),
+            ]);
 
             foreach (array_unique(array_filter([$jornadaAnterior, $gasto->jornada_ruta_id])) as $jornadaId) {
                 if ($jornada = JornadaRuta::find($jornadaId)) {
@@ -182,7 +208,7 @@ class GastoController extends Controller
             }
         });
 
-        return new GastoResource($gasto->fresh()->load('categoria', 'empleado', 'vehiculo'));
+        return new GastoResource($gasto->fresh()->load('categoria', 'proveedor', 'empleado', 'vehiculo'));
     }
 
     public function destroy(Gasto $gasto): JsonResponse

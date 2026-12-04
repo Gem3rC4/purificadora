@@ -2,7 +2,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { api, mensajeDeError } from '../../lib/api'
 import { usarSesion } from '../../almacenes/sesion'
-import { numero, quetzales } from '../../lib/formato'
+import { numero, plural, quetzales } from '../../lib/formato'
 import EncabezadoPagina from '../../componentes/EncabezadoPagina.vue'
 import Estado from '../../componentes/Estado.vue'
 import Paginacion from '../../componentes/Paginacion.vue'
@@ -41,6 +41,7 @@ const ORIGENES = {
     mostrador: 'Mostrador',
     ruta: 'En ruta',
     portal: 'Portal',
+    rutina: 'De rutina',
 }
 
 async function cargar() {
@@ -151,6 +152,13 @@ onMounted(() => {
         >
             <template #acciones>
                 <RouterLink
+                    v-if="!sesion.esRepartidor"
+                    to="/pedidos/rutinas"
+                    class="rounded-xl border border-slate-200 px-5 py-3 text-sm font-semibold text-agua-900 transition hover:border-marca-300"
+                >
+                    Pedidos de rutina
+                </RouterLink>
+                <RouterLink
                     to="/pedidos/nuevo"
                     class="rounded-xl bg-marca-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-marca-700"
                 >
@@ -172,7 +180,7 @@ onMounted(() => {
 
                 <p v-if="garrafonesPedidos > 0" class="text-sm text-slate-500">
                     Por entregar:
-                    <span class="cifras font-semibold text-agua-950">{{ numero(garrafonesPedidos) }} garrafones</span>
+                    <span class="cifras font-semibold text-agua-950">{{ plural(garrafonesPedidos, 'garrafón', 'garrafones') }}</span>
                 </p>
             </div>
         </section>

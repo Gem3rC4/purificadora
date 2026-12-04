@@ -109,6 +109,11 @@ class ClienteController extends Controller
 
     public function show(Cliente $cliente): ClienteResource
     {
+        // La última compra también aquí: esta es la pantalla que se abre
+        // antes de llamar al cliente, y es justo el dato que uno quiere
+        // tener a la vista en ese momento.
+        $cliente->loadMax(['ventas as ultima_compra' => fn ($q) => $q->activas()], 'fecha_hora');
+
         return new ClienteResource(
             $cliente->load(['ruta', 'precios.producto', 'cargosVencidos']),
         );

@@ -7,6 +7,7 @@ use App\Http\Controllers\Api\V1\ClienteController;
 use App\Http\Controllers\Api\V1\CobroController;
 use App\Http\Controllers\Api\V1\CorteCajaController;
 use App\Http\Controllers\Api\V1\CreditoController;
+use App\Http\Controllers\Api\V1\CuentaPorPagarController;
 use App\Http\Controllers\Api\V1\EmpleadoController;
 use App\Http\Controllers\Api\V1\EmpresaController;
 use App\Http\Controllers\Api\V1\ExportacionController;
@@ -19,8 +20,10 @@ use App\Http\Controllers\Api\V1\MiEmpresaController;
 use App\Http\Controllers\Api\V1\PedidoController;
 use App\Http\Controllers\Api\V1\PlanillaController;
 use App\Http\Controllers\Api\V1\ProductoController;
+use App\Http\Controllers\Api\V1\ProveedorController;
 use App\Http\Controllers\Api\V1\ReporteController;
 use App\Http\Controllers\Api\V1\RutaController;
+use App\Http\Controllers\Api\V1\RutinaPedidoController;
 use App\Http\Controllers\Api\V1\UsuarioController;
 use App\Http\Controllers\Api\V1\VehiculoController;
 use App\Http\Controllers\Api\V1\VentaController;
@@ -165,6 +168,21 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
             Route::apiResource('pedidos', PedidoController::class)
                 ->only(['update', 'destroy']);
 
+            /*
+             * Las rutinas: «a esta casa, tanto, estos días». Son de
+             * oficina; el repartidor no las cambia desde la calle.
+             */
+            Route::get('rutinas', [RutinaPedidoController::class, 'index'])
+                ->name('rutinas.index');
+            Route::post('rutinas/armar', [RutinaPedidoController::class, 'armarAhora'])
+                ->name('rutinas.armar');
+            Route::get('clientes/{cliente}/rutina', [RutinaPedidoController::class, 'show'])
+                ->name('clientes.rutina.show');
+            Route::put('clientes/{cliente}/rutina', [RutinaPedidoController::class, 'guardar'])
+                ->name('clientes.rutina.guardar');
+            Route::delete('clientes/{cliente}/rutina', [RutinaPedidoController::class, 'destroy'])
+                ->name('clientes.rutina.destroy');
+
             Route::put('pedidos/{pedido}/asignar', [PedidoController::class, 'asignar'])
                 ->name('pedidos.asignar');
 
@@ -203,6 +221,18 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
 
             Route::apiResource('gastos', GastoController::class)
                 ->only(['update', 'destroy']);
+
+            /*
+             * A quién se le compra y cuánto se le debe. Es de oficina:
+             * el repartidor anota gastos de ruta, no compras al crédito.
+             */
+            Route::apiResource('proveedores', ProveedorController::class)
+                ->parameters(['proveedores' => 'proveedor']);
+
+            Route::get('cuentas-por-pagar', [CuentaPorPagarController::class, 'index'])
+                ->name('cuentas-por-pagar.index');
+            Route::put('cuentas-por-pagar/{gasto}/pagar', [CuentaPorPagarController::class, 'pagar'])
+                ->name('cuentas-por-pagar.pagar');
         });
 
         /*

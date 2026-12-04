@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Resources\V1\JornadaRutaResource;
 use App\Http\Resources\V1\PedidoResource;
 use App\Models\Cliente;
+use App\Models\Gasto;
 use App\Models\JornadaRuta;
 use App\Models\MovimientoCredito;
 use App\Models\MovimientoGarrafon;
@@ -213,6 +214,32 @@ class InicioController extends Controller
                     ? 'Llamarlo antes de darlo por perdido'
                     : 'Llamarlos antes de darlos por perdidos',
                 'ir_a' => '/clientes?sin_comprar='.self::DIAS_SIN_COMPRAR,
+            ];
+        }
+
+        /*
+         * Lo que ya se le debió pagar a un proveedor. Se avisa aquí
+         * porque nadie entra a «Cuentas por pagar» a diario, y al que
+         * le cortan el crédito se queda sin tapones un martes.
+         */
+        $vencidas = Gasto::query()
+            ->where('al_credito', true)
+            ->whereNull('fecha_pago')
+            ->whereNotNull('fecha_vencimiento')
+            ->whereDate('fecha_vencimiento', '<', today())
+            ->get();
+
+        if ($vencidas->isNotEmpty()) {
+            $cuantas = $vencidas->count();
+
+            $alertas[] = [
+                'tipo' => 'cuentas_vencidas',
+                'nivel' => 'urgente',
+                'titulo' => $cuantas === 1
+                    ? 'Una cuenta de proveedor ya se venció'
+                    : "{$cuantas} cuentas de proveedores ya se vencieron",
+                'detalle' => 'Se deben Q '.number_format((float) $vencidas->sum('monto'), 2),
+                'ir_a' => '/gastos/cuentas-por-pagar',
             ];
         }
 

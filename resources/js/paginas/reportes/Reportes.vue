@@ -1,7 +1,7 @@
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue'
 import { api, mensajeDeError } from '../../lib/api'
-import { comoFecha, numero, quetzales } from '../../lib/formato'
+import { comoFecha, numero, plural, quetzales } from '../../lib/formato'
 import EncabezadoPagina from '../../componentes/EncabezadoPagina.vue'
 import Estado from '../../componentes/Estado.vue'
 import GraficaBarras from '../../componentes/GraficaBarras.vue'
@@ -116,8 +116,8 @@ const filas = computed(() => {
         etiqueta: etiquetaDe(fila.etiqueta),
         valor: fila.total,
         nota: agrupar.value === 'producto'
-            ? `${numero(fila.cantidad)} unidades`
-            : `${numero(fila.cantidad)} ventas`,
+            ? `${plural(fila.cantidad, 'unidad', 'unidades')}`
+            : `${plural(fila.cantidad, 'venta')}`,
     }))
 })
 
@@ -267,7 +267,7 @@ onMounted(cargar)
                             <h2 class="text-lg font-semibold text-agua-950">Cuánto se vendió</h2>
                             <p class="text-sm text-slate-500">
                                 {{ quetzales(ventas.totales.ventas) }} en
-                                {{ numero(ventas.totales.numero_de_ventas) }} ventas ·
+                                {{ plural(ventas.totales.numero_de_ventas, 'venta') }} ·
                                 {{ quetzales(ventas.totales.contado) }} de contado y
                                 {{ quetzales(ventas.totales.credito) }} al crédito
                             </p>

@@ -6,6 +6,7 @@ use App\Models\CategoriaGasto;
 use App\Models\Cliente;
 use App\Models\Empresa;
 use App\Models\Gasto;
+use App\Models\Proveedor;
 use App\Models\User;
 use App\Models\Venta;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -45,7 +46,7 @@ class ExportarYBuscarTest extends TestCase
             'categoria_gasto_id' => $combustible->id,
             'fecha' => today(),
             'descripcion' => 'Diésel del camión',
-            'proveedor' => 'Gasolinera El Cruce',
+            'proveedor_id' => $this->proveedor('Gasolinera El Cruce')->id,
             'monto' => 150.50,
         ]);
 
@@ -98,13 +99,22 @@ class ExportarYBuscarTest extends TestCase
             ->assertForbidden();
     }
 
+    /** A quién se le compró, ya del catálogo y no escrito a mano. */
+    private function proveedor(string $nombre): Proveedor
+    {
+        return Proveedor::create([
+            'empresa_id' => $this->empresa->id,
+            'nombre' => $nombre,
+        ]);
+    }
+
     public function test_se_busca_el_recibo_de_la_gasolinera(): void
     {
         Gasto::factory()->create([
             'empresa_id' => $this->empresa->id,
             'fecha' => today(),
             'descripcion' => 'Diésel del camión',
-            'proveedor' => 'Gasolinera El Cruce',
+            'proveedor_id' => $this->proveedor('Gasolinera El Cruce')->id,
         ]);
 
         Gasto::factory()->create([

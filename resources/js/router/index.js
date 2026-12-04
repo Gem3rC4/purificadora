@@ -18,10 +18,12 @@ const Cartera = () => import('../paginas/creditos/Cartera.vue')
 const RegistrarCobro = () => import('../paginas/creditos/RegistrarCobro.vue')
 const ListaCobros = () => import('../paginas/creditos/ListaCobros.vue')
 const ListaPedidos = () => import('../paginas/pedidos/ListaPedidos.vue')
+const Rutinas = () => import('../paginas/pedidos/Rutinas.vue')
 const FormularioPedido = () => import('../paginas/pedidos/FormularioPedido.vue')
 const ListaGastos = () => import('../paginas/gastos/ListaGastos.vue')
 const FormularioGasto = () => import('../paginas/gastos/FormularioGasto.vue')
 const CategoriasGasto = () => import('../paginas/gastos/CategoriasGasto.vue')
+const CuentasPorPagar = () => import('../paginas/gastos/CuentasPorPagar.vue')
 const ListaEmpleados = () => import('../paginas/empleados/ListaEmpleados.vue')
 const FormularioEmpleado = () => import('../paginas/empleados/FormularioEmpleado.vue')
 const FichaEmpleado = () => import('../paginas/empleados/FichaEmpleado.vue')
@@ -158,6 +160,12 @@ const router = createRouter({
             component: FormularioPedido,
         },
         {
+            path: '/pedidos/rutinas',
+            name: 'rutinas',
+            component: Rutinas,
+            meta: { soloOficina: true },
+        },
+        {
             path: '/gastos',
             name: 'gastos',
             component: ListaGastos,
@@ -171,6 +179,12 @@ const router = createRouter({
             path: '/gastos/:id(\\d+)/editar',
             name: 'gasto-editar',
             component: FormularioGasto,
+            meta: { soloOficina: true },
+        },
+        {
+            path: '/gastos/cuentas-por-pagar',
+            name: 'cuentas-por-pagar',
+            component: CuentasPorPagar,
             meta: { soloOficina: true },
         },
         {

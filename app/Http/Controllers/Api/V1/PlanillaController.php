@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Models\DescuentoEmpleado;
 use App\Models\Empleado;
 use App\Models\JornadaRuta;
+use App\Models\VisitaRuta;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -44,6 +45,26 @@ class PlanillaController extends Controller
             ->groupBy('repartidor_id')
             ->pluck('total', 'repartidor_id');
 
+        /*
+         * Las casas que atendió cada quien. La comisión se paga por
+         * garrafón, pero dos repartidores con los mismos garrafones no
+         * trabajaron igual si uno pasó por 60 casas y el otro por 25.
+         */
+        $paradasPorEmpleado = VisitaRuta::query()
+            ->join('jornadas_ruta', 'jornadas_ruta.id', '=', 'visitas_ruta.jornada_ruta_id')
+            ->whereDate('jornadas_ruta.fecha', '>=', $desde)
+            ->whereDate('jornadas_ruta.fecha', '<=', $hasta)
+            ->where('jornadas_ruta.estado', '!=', JornadaRuta::ESTADO_ANULADA)
+            ->selectRaw(
+                'jornadas_ruta.repartidor_id,
+                 COUNT(*) as paradas,
+                 COUNT(*) FILTER (WHERE visitas_ruta.resultado = ?) as atendidas',
+                [VisitaRuta::RESULTADO_VISITADO],
+            )
+            ->groupBy('jornadas_ruta.repartidor_id')
+            ->get()
+            ->keyBy('repartidor_id');
+
         $descuentos = DescuentoEmpleado::query()
             ->with('jornada.ruta')
             ->whereDate('fecha', '>=', $desde)
@@ -52,7 +73,11 @@ class PlanillaController extends Controller
             ->get()
             ->groupBy('empleado_id');
 
-        $filas = $empleados->map(function (Empleado $empleado) use ($garrafonesPorEmpleado, $descuentos) {
+        $filas = $empleados->map(function (Empleado $empleado) use (
+            $garrafonesPorEmpleado,
+            $paradasPorEmpleado,
+            $descuentos,
+        ) {
             $garrafones = (int) ($garrafonesPorEmpleado[$empleado->id] ?? 0);
             $comision = round($garrafones * (float) $empleado->comision_por_garrafon, 2);
 
@@ -67,6 +92,8 @@ class PlanillaController extends Controller
                 ],
                 'salario_base' => round((float) $empleado->salario_base, 2),
                 'garrafones_entregados' => $garrafones,
+                'casas_atendidas' => (int) ($paradasPorEmpleado[$empleado->id]?->atendidas ?? 0),
+                'paradas' => (int) ($paradasPorEmpleado[$empleado->id]?->paradas ?? 0),
                 'comision_por_garrafon' => round((float) $empleado->comision_por_garrafon, 2),
                 'comision' => $comision,
                 'descuentos' => $porCobrar,

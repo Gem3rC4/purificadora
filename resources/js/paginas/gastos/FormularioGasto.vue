@@ -35,13 +35,42 @@ const formulario = reactive({
     vehiculo_id: '',
     con_comprobante: false,
     numero_comprobante: '',
-    proveedor: '',
+    proveedor_id: '',
+    fecha_vencimiento: '',
     forma_pago: 'efectivo',
     pagado_de_caja: false,
     nota: '',
 })
 
 const esDeRuta = computed(() => Boolean(formulario.jornada_ruta_id))
+
+/*
+ * «Al crédito» es una forma de pago, no otra casilla: así el gasto no
+ * puede quedar diciendo dos cosas distintas a la vez. Mientras no se
+ * pague, aparece en cuentas por pagar.
+ */
+const proveedores = ref([])
+const alCredito = computed(() => formulario.forma_pago === 'credito')
+
+const proveedorEscogido = computed(() =>
+    proveedores.value.find((p) => p.id === Number(formulario.proveedor_id)),
+)
+
+// El plazo que da ese proveedor, para no tener que contar los días.
+watch([() => formulario.proveedor_id, () => formulario.forma_pago], () => {
+    const dias = proveedorEscogido.value?.dias_credito
+
+    if (alCredito.value && dias > 0 && !formulario.fecha_vencimiento) {
+        const vence = new Date(`${formulario.fecha}T12:00`)
+
+        vence.setDate(vence.getDate() + dias)
+        formulario.fecha_vencimiento = vence.toISOString().slice(0, 10)
+    }
+
+    if (!alCredito.value) {
+        formulario.fecha_vencimiento = ''
+    }
+})
 
 // Una transferencia no saca dinero de la gaveta, y lo de la ruta lo
 // cuadra el repartidor: en ninguno de los dos casos toca la caja.
@@ -64,14 +93,16 @@ async function cargar() {
     error.value = ''
 
     try {
-        const [c, j, e, v, g] = await Promise.all([
+        const [c, j, e, v, p, g] = await Promise.all([
             api.get('/categorias-gasto'),
             api.get('/jornadas'),
             api.get('/empleados'),
             api.get('/vehiculos'),
+            api.get('/proveedores'),
             editando.value ? api.get(`/gastos/${gastoId.value}`) : Promise.resolve(null),
         ])
 
+        proveedores.value = p.data.data
         categorias.value = c.data.data
         jornadas.value = j.data.data.filter((x) => !['cerrada', 'anulada'].includes(x.estado))
         empleados.value = e.data.data
@@ -90,7 +121,8 @@ async function cargar() {
                 vehiculo_id: gasto.vehiculo?.id ?? '',
                 con_comprobante: gasto.con_comprobante,
                 numero_comprobante: gasto.numero_comprobante ?? '',
-                proveedor: gasto.proveedor ?? '',
+                proveedor_id: gasto.proveedor_id ?? '',
+                fecha_vencimiento: gasto.fecha_vencimiento?.slice(0, 10) ?? '',
                 forma_pago: gasto.forma_pago,
                 pagado_de_caja: gasto.pagado_de_caja ?? false,
                 nota: gasto.nota ?? '',
@@ -181,9 +213,21 @@ onMounted(cargar)
                                 </template>
                             </Campo>
 
-                            <Campo etiqueta="Proveedor" :error="errores.proveedor">
+                            <Campo
+                                etiqueta="Proveedor"
+                                :requerido="alCredito"
+                                :error="errores.proveedor_id"
+                                :ayuda="alCredito
+                                    ? 'Al crédito hay que decir a quién se le debe.'
+                                    : 'Opcional. Se administran en Cuentas por pagar.'"
+                            >
                                 <template #default="{ id }">
-                                    <input :id="id" v-model="formulario.proveedor" type="text" :class="CLASE_CONTROL">
+                                    <select :id="id" v-model="formulario.proveedor_id" :class="CLASE_CONTROL">
+                                        <option value="">Sin proveedor</option>
+                                        <option v-for="p in proveedores" :key="p.id" :value="p.id">
+                                            {{ p.nombre }}
+                                        </option>
+                                    </select>
                                 </template>
                             </Campo>
 
@@ -192,8 +236,25 @@ onMounted(cargar)
                                     <select :id="id" v-model="formulario.forma_pago" :class="CLASE_CONTROL">
                                         <option value="efectivo">Efectivo</option>
                                         <option value="transferencia">Transferencia</option>
-                                        <option value="credito">Al crédito</option>
+                                        <option value="credito">Al crédito (queda debiendo)</option>
                                     </select>
+                                </template>
+                            </Campo>
+
+                            <Campo
+                                v-if="alCredito"
+                                etiqueta="Vence el"
+                                :error="errores.fecha_vencimiento"
+                                ayuda="Hasta cuándo dan para pagarlo."
+                            >
+                                <template #default="{ id }">
+                                    <input
+                                        :id="id"
+                                        v-model="formulario.fecha_vencimiento"
+                                        type="date"
+                                        :min="formulario.fecha"
+                                        :class="CLASE_CONTROL"
+                                    >
                                 </template>
                             </Campo>
 

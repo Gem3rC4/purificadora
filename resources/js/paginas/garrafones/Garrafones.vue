@@ -169,14 +169,14 @@ function antiguedad(cliente) {
     }
 
     if (dias >= 60) {
-        return { texto: `${dias} días quieto`, clase: 'text-red-700 font-semibold' }
+        return { texto: `${plural(dias, 'día')} quieto`, clase: 'text-red-700 font-semibold' }
     }
 
     if (dias >= 30) {
-        return { texto: `${dias} días quieto`, clase: 'text-amber-700 font-medium' }
+        return { texto: `${plural(dias, 'día')} quieto`, clase: 'text-amber-700 font-medium' }
     }
 
-    return { texto: dias === 0 ? 'Hoy' : `Hace ${dias} días`, clase: 'text-slate-500' }
+    return { texto: dias === 0 ? 'Hoy' : `Hace ${plural(dias, 'día')}`, clase: 'text-slate-500' }
 }
 
 function irA(nueva) {

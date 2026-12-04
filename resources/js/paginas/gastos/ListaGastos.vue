@@ -120,6 +120,13 @@ onMounted(() => {
         <EncabezadoPagina titulo="Gastos" descripcion="Combustible, insumos, luz y lo que se gasta en la ruta.">
             <template #acciones>
                 <RouterLink
+                    v-if="!sesion.esRepartidor"
+                    to="/gastos/cuentas-por-pagar"
+                    class="rounded-xl border border-slate-200 bg-white px-5 py-3 text-sm font-semibold text-agua-900 transition hover:border-marca-300 hover:text-marca-700"
+                >
+                    Cuentas por pagar
+                </RouterLink>
+                <RouterLink
                     v-if="sesion.esAdmin"
                     to="/gastos/categorias"
                     class="rounded-xl border border-slate-200 bg-white px-5 py-3 text-sm font-semibold text-agua-900 transition hover:border-marca-300 hover:text-marca-700"
@@ -207,7 +214,7 @@ onMounted(() => {
                                                 · sin comprobante, no se le descuenta al repartidor
                                             </span>
                                         </p>
-                                        <p v-else-if="gasto.proveedor" class="text-xs text-slate-500">{{ gasto.proveedor }}</p>
+                                        <p v-else-if="gasto.proveedor" class="text-xs text-slate-500">{{ gasto.proveedor.nombre }}</p>
                                     </td>
                                     <td class="py-3 pr-3 text-slate-700">{{ gasto.categoria?.nombre ?? '—' }}</td>
                                     <td class="py-3 pr-3 text-slate-600">

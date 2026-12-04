@@ -2,7 +2,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { api, erroresDeValidacion, mensajeDeError } from '../../lib/api'
-import { quetzales } from '../../lib/formato'
+import { plural, quetzales } from '../../lib/formato'
 import EncabezadoPagina from '../../componentes/EncabezadoPagina.vue'
 import BuscadorCliente from '../../componentes/BuscadorCliente.vue'
 import Campo from '../../componentes/Campo.vue'
@@ -212,7 +212,7 @@ function terminar() {
                                         <p class="truncate font-medium text-agua-950">{{ cargo.concepto }}</p>
                                         <p class="text-xs" :class="cargo.vencido ? 'text-red-600' : 'text-slate-500'">
                                             {{ cargo.vencido
-                                                ? `Vencida hace ${cargo.dias_de_atraso} días`
+                                                ? `Vencida hace ${plural(cargo.dias_de_atraso, 'día')}`
                                                 : `Vence el ${new Date(cargo.fecha_vencimiento).toLocaleDateString('es-GT')}` }}
                                         </p>
                                     </div>

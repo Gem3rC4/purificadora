@@ -8,14 +8,17 @@ use App\Http\Resources\V1\GastoResource;
 use App\Models\Cliente;
 use App\Models\Cobro;
 use App\Models\Gasto;
+use App\Models\JornadaRuta;
 use App\Models\MovimientoGarrafon;
 use App\Models\Venta;
 use App\Models\VentaItem;
+use App\Models\VisitaRuta;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
 /**
@@ -32,6 +35,52 @@ class ReporteController extends Controller
      * se firma y se guarda en físico, y una hoja a la que le falta un
      * gasto no sirve para cuadrar la caja.
      */
+    /**
+     * Cuántas casas se atendieron y cuántas no, por ruta.
+     *
+     * @return array<string, mixed>
+     */
+    private function paradas(Carbon $desde, Carbon $hasta): array
+    {
+        $visitas = fn () => VisitaRuta::query()
+            ->join('jornadas_ruta', 'jornadas_ruta.id', '=', 'visitas_ruta.jornada_ruta_id')
+            ->whereDate('jornadas_ruta.fecha', '>=', $desde)
+            ->whereDate('jornadas_ruta.fecha', '<=', $hasta)
+            ->where('jornadas_ruta.estado', '!=', JornadaRuta::ESTADO_ANULADA);
+
+        $porResultado = $visitas()
+            ->selectRaw('visitas_ruta.resultado, COUNT(*) as cuantas')
+            ->groupBy('visitas_ruta.resultado')
+            ->pluck('cuantas', 'resultado');
+
+        $porRuta = $visitas()
+            ->leftJoin('rutas', 'rutas.id', '=', 'jornadas_ruta.ruta_id')
+            ->selectRaw(
+                "COALESCE(rutas.nombre, 'Sin ruta') as ruta,
+                 COUNT(*) as paradas,
+                 COUNT(*) FILTER (WHERE visitas_ruta.resultado = ?) as atendidas",
+                [VisitaRuta::RESULTADO_VISITADO],
+            )
+            ->groupBy('ruta')
+            ->orderByDesc('paradas')
+            ->get()
+            ->map(fn ($fila) => [
+                'ruta' => $fila->ruta,
+                'paradas' => (int) $fila->paradas,
+                'atendidas' => (int) $fila->atendidas,
+                'sin_atender' => (int) $fila->paradas - (int) $fila->atendidas,
+            ]);
+
+        return [
+            'total' => (int) $porResultado->sum(),
+            'atendidas' => (int) ($porResultado[VisitaRuta::RESULTADO_VISITADO] ?? 0),
+            'no_estaba' => (int) ($porResultado[VisitaRuta::RESULTADO_NO_ESTABA] ?? 0),
+            'no_quiso' => (int) ($porResultado[VisitaRuta::RESULTADO_NO_QUISO] ?? 0),
+            'otro' => (int) ($porResultado[VisitaRuta::RESULTADO_OTRO] ?? 0),
+            'por_ruta' => $porRuta,
+        ];
+    }
+
     public function corte(Request $request): JsonResponse
     {
         [$desde, $hasta] = $this->periodo($request);
@@ -60,6 +109,26 @@ class ReporteController extends Controller
 
         $ingresos = round((float) $ventas()->sum('total'), 2);
         $totalGastos = round((float) $gastos()->sum('monto'), 2);
+
+        /*
+         * Lo que de verdad salió de la caja en el periodo.
+         *
+         * No es lo mismo que el total de gastos: lo que se compró al
+         * crédito y todavía no se paga se anota el día de la compra,
+         * pero el dinero sigue adentro. Contarlo aquí haría aparecer un
+         * faltante que nadie se robó.
+         */
+        $gastosPagados = round((float) Gasto::query()
+            ->where(fn ($q) => $q->where('al_credito', false)->orWhereNotNull('fecha_pago'))
+            ->whereDate(DB::raw('coalesce(fecha_pago, fecha)'), '>=', $desde)
+            ->whereDate(DB::raw('coalesce(fecha_pago, fecha)'), '<=', $hasta)
+            ->sum('monto'), 2);
+
+        // Lo comprado en el periodo que quedó debiendo.
+        $gastosAlCredito = round((float) $gastos()
+            ->where('al_credito', true)
+            ->whereNull('fecha_pago')
+            ->sum('monto'), 2);
         $contado = round((float) $ventas()->sum('monto_contado'), 2);
         $alCredito = round((float) $ventas()->sum('monto_credito'), 2);
 
@@ -106,6 +175,8 @@ class ReporteController extends Controller
 
             'gastos' => [
                 'total' => $totalGastos,
+                // De ese total, lo que todavía se le debe a alguien.
+                'al_credito_pendiente' => $gastosAlCredito,
                 'por_categoria' => $gastos()
                     ->leftJoin('categorias_gasto', 'categorias_gasto.id', '=', 'gastos.categoria_gasto_id')
                     ->selectRaw("COALESCE(categorias_gasto.nombre, 'Sin categoría') as categoria, COUNT(*) as cuantos, SUM(gastos.monto) as total")
@@ -121,7 +192,7 @@ class ReporteController extends Controller
                 // recibos al cuadrar el mes.
                 'detalle' => GastoResource::collection(
                     $gastos()
-                        ->with(['categoria', 'empleado', 'vehiculo'])
+                        ->with(['categoria', 'proveedor', 'empleado', 'vehiculo'])
                         ->orderBy('fecha')
                         ->orderBy('id')
                         ->get(),
@@ -133,13 +204,20 @@ class ReporteController extends Controller
                 'entro_de_cobros' => $cobrado,
                 'entro_de_depositos' => $depositoRecibido,
                 'entro_en_total' => round($contado + $cobrado + $depositoRecibido, 2),
-                'salio_en_gastos' => $totalGastos,
+                'salio_en_gastos' => $gastosPagados,
                 'salio_en_depositos' => $depositoDevuelto,
                 'quedo_en_caja' => round(
-                    $contado + $cobrado + $depositoRecibido - $totalGastos - $depositoDevuelto,
+                    $contado + $cobrado + $depositoRecibido - $gastosPagados - $depositoDevuelto,
                     2,
                 ),
             ],
+
+            /*
+             * Las paradas del periodo. El dinero dice cuánto entró; esto
+             * dice por qué: si el camión salió poco, o si salió y no
+             * encontró a nadie en la casa.
+             */
+            'paradas' => $this->paradas($desde, $hasta),
 
             'depositos' => [
                 'recibido' => $depositoRecibido,

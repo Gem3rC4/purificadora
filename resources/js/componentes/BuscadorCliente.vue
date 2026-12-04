@@ -1,7 +1,7 @@
 <script setup>
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { api } from '../lib/api'
-import { quetzales } from '../lib/formato'
+import { plural, quetzales } from '../lib/formato'
 import Icono from './Icono.vue'
 
 /**
@@ -92,7 +92,7 @@ onBeforeUnmount(() => document.removeEventListener('mousedown', cerrarSiEsFuera)
                     </template>
                     <template v-else>Sin crédito autorizado</template>
                     <template v-if="props.seleccionado.garrafones_prestados > 0">
-                        · {{ props.seleccionado.garrafones_prestados }} garrafones prestados
+                        · {{ plural(props.seleccionado.garrafones_prestados, 'garrafón', 'garrafones') }} sin devolver
                     </template>
                 </p>
             </div>

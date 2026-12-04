@@ -3,7 +3,7 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { api, mensajeDeError } from '../../lib/api'
 import { usarRuta } from '../../almacenes/ruta'
 import { usarSincronizacion } from '../../almacenes/sincronizacion'
-import { quetzales } from '../../lib/formato'
+import { plural, quetzales } from '../../lib/formato'
 
 /**
  * El regreso al final del día. A diferencia de las entregas, esto sí
@@ -44,6 +44,16 @@ const debeEntregar = computed(() => Number(ruta.jornada?.dinero.debe_entregar ??
 const diferencia = computed(() => debeEntregar.value - totalContado.value)
 
 const puedeCerrar = computed(() => sincronizacion.enLinea && !sincronizacion.pendientes)
+
+/*
+ * Las casas que quedaron sin pasar.
+ *
+ * Es el último momento en que todavía puede devolverse: una vez que
+ * entrega el efectivo, el día se cerró y lo que no se visitó ya no se
+ * visita. No se le impide cerrar —a veces de verdad no se puede—, pero
+ * tiene que verlo antes de contar el dinero.
+ */
+const sinPasar = computed(() => ruta.avance.total - ruta.avance.hechas)
 
 async function enviar() {
     guardando.value = true
@@ -101,7 +111,7 @@ async function enviar() {
             >
                 <p class="font-semibold text-agua-950">
                     {{ sincronizacion.enLinea
-                        ? `Faltan ${sincronizacion.pendientes} registros por mandar`
+                        ? `${plural(sincronizacion.pendientes, 'registro')} por mandar`
                         : 'Sin señal' }}
                 </p>
                 <p class="mt-1 text-sm text-slate-600">
@@ -119,6 +129,22 @@ async function enviar() {
             </section>
 
             <template v-else>
+                <!-- Las casas que faltan, mientras todavía se puede volver -->
+                <RouterLink
+                    v-if="sinPasar > 0"
+                    to="/ruta"
+                    class="block rounded-2xl bg-amber-50 p-5 ring-1 ring-amber-200"
+                >
+                    <p class="font-semibold text-amber-900">
+                        Le {{ sinPasar === 1 ? 'falta' : 'faltan' }}
+                        {{ plural(sinPasar, 'casa') }} por pasar
+                    </p>
+                    <p class="mt-1 text-sm text-amber-800">
+                        Si ya no va a volver, márquelas antes de cerrar para que en la planta sepan
+                        qué pasó. Toque aquí para verlas.
+                    </p>
+                </RouterLink>
+
                 <!-- Lo que trae de vuelta -->
                 <section class="rounded-2xl bg-white p-5 shadow-sm">
                     <h3 class="mb-3 font-semibold text-agua-950">¿Qué trae de vuelta?</h3>

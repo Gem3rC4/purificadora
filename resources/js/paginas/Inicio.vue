@@ -447,7 +447,7 @@ function resumenDeCaja(ruta) {
                             <div class="min-w-0">
                                 <p class="truncate font-semibold text-agua-950">{{ pedido.cliente.nombre }}</p>
                                 <p class="truncate text-sm text-slate-500">
-                                    {{ pedido.items.reduce((suma, item) => suma + item.cantidad, 0) }} garrafones
+                                    {{ plural(pedido.items.reduce((suma, item) => suma + item.cantidad, 0), 'garrafón', 'garrafones') }}
                                     <template v-if="pedido.cliente.direccion"> · {{ pedido.cliente.direccion }}</template>
                                     · {{ pedido.forma_pago_prevista === 'credito' ? 'Crédito' : 'Contado' }}
                                 </p>

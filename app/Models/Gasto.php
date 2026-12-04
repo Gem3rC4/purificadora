@@ -24,6 +24,9 @@ class Gasto extends Model
             'monto' => 'decimal:2',
             'con_comprobante' => 'boolean',
             'pagado_de_caja' => 'boolean',
+            'al_credito' => 'boolean',
+            'fecha_vencimiento' => 'date',
+            'fecha_pago' => 'date',
         ];
     }
 
@@ -42,6 +45,24 @@ class Gasto extends Model
     public function jornada(): BelongsTo
     {
         return $this->belongsTo(JornadaRuta::class, 'jornada_ruta_id');
+    }
+
+    public function proveedor(): BelongsTo
+    {
+        return $this->belongsTo(Proveedor::class);
+    }
+
+    /** Lo que se quedó debiendo y todavía no se ha saldado. */
+    public function estaPorPagar(): bool
+    {
+        return $this->al_credito && $this->fecha_pago === null;
+    }
+
+    public function estaVencido(): bool
+    {
+        return $this->estaPorPagar()
+            && $this->fecha_vencimiento !== null
+            && $this->fecha_vencimiento->lessThan(today());
     }
 
     public function empleado(): BelongsTo

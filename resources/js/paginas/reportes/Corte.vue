@@ -1,7 +1,7 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import { api, mensajeDeError } from '../../lib/api'
-import { comoFecha, fechaLarga, numero, quetzales } from '../../lib/formato'
+import { comoFecha, fechaLarga, numero, plural, quetzales } from '../../lib/formato'
 import EncabezadoPagina from '../../componentes/EncabezadoPagina.vue'
 import Estado from '../../componentes/Estado.vue'
 
@@ -177,7 +177,7 @@ onMounted(() => {
                         <p class="text-sm text-slate-600">
                             al {{ fechaLarga(corte.periodo.hasta) }}
                         </p>
-                        <p class="text-xs text-slate-400">{{ corte.periodo.dias }} días</p>
+                        <p class="text-xs text-slate-400">{{ plural(corte.periodo.dias, 'día') }}</p>
                     </div>
                 </header>
 
@@ -234,6 +234,10 @@ onMounted(() => {
                     <p class="mt-2 text-xs text-slate-500">
                         No incluye lo que quedó al crédito ({{ quetzales(corte.ventas.totales.credito) }}):
                         eso se vendió pero todavía no se ha cobrado.
+                    </p>
+                    <p v-if="Number(corte.gastos.al_credito_pendiente) > 0" class="mt-2 text-xs text-slate-500">
+                        Tampoco descuenta {{ quetzales(corte.gastos.al_credito_pendiente) }} que se compró
+                        al crédito y todavía no se paga: ese dinero sigue en la caja, pero se debe.
                     </p>
                 </section>
 
@@ -312,6 +316,57 @@ onMounted(() => {
                     </div>
                 </section>
 
+                <!-- Las paradas: por qué un día fue flojo -->
+                <section v-if="corte.paradas && corte.paradas.total > 0" class="no-cortar">
+                    <h3 class="mb-3 text-sm font-semibold tracking-wide text-slate-500 uppercase">
+                        Las casas por las que se pasó
+                    </h3>
+
+                    <dl class="mb-4 grid gap-x-8 gap-y-2 sm:grid-cols-2">
+                        <div class="flex justify-between border-b border-dotted border-slate-200 py-1.5">
+                            <dt class="text-slate-600">Paradas registradas</dt>
+                            <dd class="cifras font-semibold text-agua-950">{{ numero(corte.paradas.total) }}</dd>
+                        </div>
+                        <div class="flex justify-between border-b border-dotted border-slate-200 py-1.5">
+                            <dt class="text-slate-600">Se atendieron</dt>
+                            <dd class="cifras font-semibold text-agua-950">{{ numero(corte.paradas.atendidas) }}</dd>
+                        </div>
+                        <div class="flex justify-between border-b border-dotted border-slate-200 py-1.5">
+                            <dt class="text-slate-600">No estaba el cliente</dt>
+                            <dd class="cifras font-semibold text-slate-600">{{ numero(corte.paradas.no_estaba) }}</dd>
+                        </div>
+                        <div class="flex justify-between border-b border-dotted border-slate-200 py-1.5">
+                            <dt class="text-slate-600">No quiso ese día</dt>
+                            <dd class="cifras font-semibold text-slate-600">{{ numero(corte.paradas.no_quiso) }}</dd>
+                        </div>
+                        <div v-if="corte.paradas.otro > 0" class="flex justify-between border-b border-dotted border-slate-200 py-1.5">
+                            <dt class="text-slate-600">Otro motivo</dt>
+                            <dd class="cifras font-semibold text-slate-600">{{ numero(corte.paradas.otro) }}</dd>
+                        </div>
+                    </dl>
+
+                    <div v-if="corte.paradas.por_ruta.length" class="-mx-1 overflow-x-auto px-1 print:overflow-visible">
+                        <table class="w-full min-w-[300px] text-sm print:min-w-0">
+                            <thead>
+                                <tr class="border-b border-slate-200 text-left text-xs text-slate-500 uppercase">
+                                    <th class="pb-2 font-semibold">Ruta</th>
+                                    <th class="pb-2 text-right font-semibold">Paradas</th>
+                                    <th class="pb-2 text-right font-semibold">Atendidas</th>
+                                    <th class="pb-2 text-right font-semibold">Sin atender</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-100">
+                                <tr v-for="fila in corte.paradas.por_ruta" :key="fila.ruta">
+                                    <td class="py-1.5 text-agua-900">{{ fila.ruta }}</td>
+                                    <td class="cifras py-1.5 text-right text-slate-600">{{ numero(fila.paradas) }}</td>
+                                    <td class="cifras py-1.5 text-right font-medium text-agua-950">{{ numero(fila.atendidas) }}</td>
+                                    <td class="cifras py-1.5 text-right text-slate-600">{{ numero(fila.sin_atender) }}</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
+
                 <!-- Los gastos, uno por uno -->
                 <section>
                     <h3 class="mb-3 text-sm font-semibold tracking-wide text-slate-500 uppercase">
@@ -363,7 +418,7 @@ onMounted(() => {
                                 </td>
                                 <td class="py-1.5 pr-4 align-top text-agua-900">
                                     {{ gasto.descripcion }}
-                                    <span v-if="gasto.proveedor" class="text-slate-500">· {{ gasto.proveedor }}</span>
+                                    <span v-if="gasto.proveedor" class="text-slate-500">· {{ gasto.proveedor.nombre }}</span>
                                 </td>
                                 <td class="py-1.5 pr-4 align-top text-slate-600">{{ gasto.categoria?.nombre ?? 'Sin categoría' }}</td>
                                 <td class="py-1.5 pr-4 align-top text-slate-600">

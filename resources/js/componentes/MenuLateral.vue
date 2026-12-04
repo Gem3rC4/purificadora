@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { usarSesion } from '../almacenes/sesion'
-import { iniciales } from '../lib/formato'
+import { iniciales, plural } from '../lib/formato'
 import Gota from './Gota.vue'
 import Icono from './Icono.vue'
 
@@ -41,7 +41,7 @@ async function cerrarSesion() {
 
     if (faltan > 0) {
         const seguro = window.confirm(
-            `Quedan ${faltan} registros sin mandar a la planta. Si cierra sesión se pierden. ¿Salir de todos modos?`,
+            `Quedan ${plural(faltan, 'registro')} sin mandar a la planta. Si cierra sesión se pierden. ¿Salir de todos modos?`,
         )
 
         if (! seguro) {

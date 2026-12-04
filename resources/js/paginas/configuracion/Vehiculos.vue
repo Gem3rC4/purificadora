@@ -1,7 +1,7 @@
 <script setup>
 import { onMounted, reactive, ref } from 'vue'
 import { api, erroresDeValidacion, mensajeDeError } from '../../lib/api'
-import { numero } from '../../lib/formato'
+import { numero, plural } from '../../lib/formato'
 import EncabezadoPagina from '../../componentes/EncabezadoPagina.vue'
 import Campo from '../../componentes/Campo.vue'
 import Estado from '../../componentes/Estado.vue'
@@ -195,7 +195,7 @@ onMounted(cargar)
                                 <span v-if="vehiculo.placa">Placa {{ vehiculo.placa }}</span>
                                 <span v-if="vehiculo.placa && vehiculo.capacidad_garrafones"> · </span>
                                 <span v-if="vehiculo.capacidad_garrafones">
-                                    {{ numero(vehiculo.capacidad_garrafones) }} garrafones
+                                    {{ plural(vehiculo.capacidad_garrafones, 'garrafón', 'garrafones') }}
                                 </span>
                             </p>
                         </div>

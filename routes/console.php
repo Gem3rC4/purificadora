@@ -17,3 +17,12 @@ Schedule::command('respaldo:crear')
     ->dailyAt('23:30')
     ->withoutOverlapping()
     ->onOneServer();
+
+/*
+ * Los pedidos de rutina del día, antes de que en la planta decidan qué
+ * sube a cada camión. Si corre dos veces no duplica nada.
+ */
+Schedule::command('pedidos:rutina')
+    ->dailyAt('05:00')
+    ->withoutOverlapping()
+    ->onOneServer();

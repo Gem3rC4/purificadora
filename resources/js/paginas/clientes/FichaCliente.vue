@@ -3,7 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { api, erroresDeValidacion, mensajeDeError } from '../../lib/api'
 import { usarSesion } from '../../almacenes/sesion'
-import { numero, quetzales } from '../../lib/formato'
+import { numero, plural, quetzales } from '../../lib/formato'
 import { enlaceDeMapa, tieneUbicacion } from '../../lib/ubicacion'
 import EncabezadoPagina from '../../componentes/EncabezadoPagina.vue'
 import Estado from '../../componentes/Estado.vue'
@@ -43,8 +43,156 @@ const TIPOS_DE_MOVIMIENTO = {
  * una oficina se le cobre distinto del precio de lista. Manda sobre el
  * precio base del producto, y el repartidor lo ve ya resuelto.
  */
+/*
+ * Cuándo compró por última vez. Un mes sin pedir es la señal de que el
+ * cliente se está yendo, así que se pinta distinto a partir de ahí.
+ */
+const DIAS_SIN_COMPRAR = 30
+
+const ultimaCompra = computed(() => {
+    const dias = cliente.value?.dias_sin_comprar
+
+    if (dias === null || dias === undefined) {
+        return 'Nunca ha comprado'
+    }
+
+    if (dias === 0) {
+        return 'Hoy'
+    }
+
+    return dias === 1 ? 'Ayer' : `hace ${numero(dias)} días`
+})
+
+const seEstaPerdiendo = computed(() => {
+    const dias = cliente.value?.dias_sin_comprar
+
+    return dias === null || dias === undefined || dias >= DIAS_SIN_COMPRAR
+})
+
 const precios = ref({ abierto: false, lista: [], guardando: false, error: '', guardado: false })
 const productos = ref([])
+
+/*
+ * El pedido de rutina.
+ *
+ * `guardada` es lo que hay en el servidor; lo demás es el formulario.
+ * Se separan para que cancelar no deje en pantalla algo que nunca se
+ * guardó.
+ */
+const DIAS = [
+    { numero: 1, corto: 'Lun', largo: 'lunes' },
+    { numero: 2, corto: 'Mar', largo: 'martes' },
+    { numero: 3, corto: 'Mié', largo: 'miércoles' },
+    { numero: 4, corto: 'Jue', largo: 'jueves' },
+    { numero: 5, corto: 'Vie', largo: 'viernes' },
+    { numero: 6, corto: 'Sáb', largo: 'sábado' },
+    { numero: 7, corto: 'Dom', largo: 'domingo' },
+]
+
+const rutina = ref({
+    abierto: false,
+    guardada: null,
+    dias: [],
+    cantidades: {},
+    activo: true,
+    guardando: false,
+    error: '',
+})
+
+const productosVendibles = computed(() => productos.value)
+
+/** «Los martes y los viernes», no «[2,5]». */
+const diasEnPalabras = computed(() => {
+    const nombres = (rutina.value.guardada?.dias ?? [])
+        .map((numero) => DIAS.find((dia) => dia.numero === numero)?.largo)
+        .filter(Boolean)
+
+    if (! nombres.length) {
+        return 'Sin días'
+    }
+
+    if (nombres.length === 1) {
+        return `Los ${nombres[0]}`
+    }
+
+    return `Los ${nombres.slice(0, -1).join(', ')} y los ${nombres.at(-1)}`
+})
+
+function abrirRutina() {
+    const guardada = rutina.value.guardada
+
+    rutina.value = {
+        ...rutina.value,
+        abierto: true,
+        error: '',
+        dias: [...(guardada?.dias ?? [])],
+        activo: guardada ? guardada.activo : true,
+        cantidades: Object.fromEntries(
+            productos.value.map((producto) => [
+                producto.id,
+                guardada?.items.find((item) => item.producto_id === producto.id)?.cantidad ?? '',
+            ]),
+        ),
+    }
+}
+
+async function guardarRutina() {
+    const items = Object.entries(rutina.value.cantidades)
+        .filter(([, cantidad]) => Number(cantidad) > 0)
+        .map(([productoId, cantidad]) => ({
+            producto_id: Number(productoId),
+            cantidad: Number(cantidad),
+        }))
+
+    if (! rutina.value.dias.length) {
+        rutina.value.error = 'Escoja al menos un día de la semana.'
+
+        return
+    }
+
+    if (! items.length) {
+        rutina.value.error = 'Diga qué se le deja y cuánto.'
+
+        return
+    }
+
+    rutina.value.guardando = true
+    rutina.value.error = ''
+
+    try {
+        const { data } = await api.put(`/clientes/${route.params.id}/rutina`, {
+            dias: rutina.value.dias,
+            forma_pago_prevista: cliente.value.credito.permite ? 'credito' : 'contado',
+            activo: rutina.value.activo,
+            items,
+        })
+
+        rutina.value.guardada = data.data
+        rutina.value.abierto = false
+    } catch (e) {
+        const errores = erroresDeValidacion(e)
+        rutina.value.error = Object.values(errores)[0]
+            ?? mensajeDeError(e, 'No se pudo guardar la rutina.')
+    } finally {
+        rutina.value.guardando = false
+    }
+}
+
+async function quitarRutina() {
+    rutina.value.guardando = true
+    rutina.value.error = ''
+
+    try {
+        await api.delete(`/clientes/${route.params.id}/rutina`)
+
+        rutina.value.guardada = null
+        rutina.value.abierto = false
+    } catch (e) {
+        rutina.value.error = mensajeDeError(e, 'No se pudo quitar la rutina.')
+    } finally {
+        rutina.value.guardando = false
+    }
+}
 
 function abrirPrecios() {
     precios.value = {
@@ -103,6 +251,13 @@ async function cargar() {
         cuenta.value = estadoCuenta.data
         garrafones.value = envases.data.data
         productos.value = catalogo.data.data
+
+        // La rutina es de oficina: al repartidor no se le pide.
+        if (! sesion.esRepartidor) {
+            const { data } = await api.get(`/clientes/${route.params.id}/rutina`)
+
+            rutina.value.guardada = data.data
+        }
     } catch (e) {
         error.value = mensajeDeError(e, 'No se pudo cargar el cliente.')
     } finally {
@@ -258,7 +413,17 @@ onMounted(cargar)
                             </div>
                             <div v-if="cliente.credito.permite">
                                 <dt class="text-slate-500">Plazo</dt>
-                                <dd class="font-medium text-agua-950">{{ cliente.credito.dias }} días</dd>
+                                <dd class="font-medium text-agua-950">{{ plural(cliente.credito.dias, 'día') }}</dd>
+                            </div>
+                            <!-- Lo primero que uno quiere saber antes de llamarlo. -->
+                            <div>
+                                <dt class="text-slate-500">Última compra</dt>
+                                <dd
+                                    class="font-medium"
+                                    :class="seEstaPerdiendo ? 'text-amber-700' : 'text-agua-950'"
+                                >
+                                    {{ ultimaCompra }}
+                                </dd>
                             </div>
                             <div v-if="cliente.notas">
                                 <dt class="text-slate-500">Notas</dt>
@@ -346,6 +511,130 @@ onMounted(cargar)
                                 </div>
                             </form>
                         </div>
+                        <!--
+                            El pedido de rutina. Va en la ficha porque es
+                            donde uno sabe que «a esta casa dos los
+                            martes»: en una pantalla aparte se olvida.
+                        -->
+                        <div class="mt-5 border-t border-slate-100 pt-4">
+                            <header class="mb-2 flex items-baseline justify-between gap-3">
+                                <h3 class="text-sm font-semibold text-agua-950">Pedido de rutina</h3>
+                                <button
+                                    v-if="!sesion.esRepartidor && !rutina.abierto"
+                                    type="button"
+                                    class="text-sm font-medium text-marca-600 hover:text-marca-700"
+                                    @click="abrirRutina"
+                                >
+                                    {{ rutina.guardada ? 'Cambiar' : 'Poner rutina' }}
+                                </button>
+                            </header>
+
+                            <template v-if="!rutina.abierto">
+                                <template v-if="rutina.guardada">
+                                    <p class="text-sm text-agua-950">
+                                        {{ diasEnPalabras }}
+                                    </p>
+                                    <ul class="mt-1 flex flex-col gap-0.5 text-sm text-slate-600">
+                                        <li v-for="item in rutina.guardada.items" :key="item.producto_id">
+                                            {{ numero(item.cantidad) }} × {{ item.producto }}
+                                        </li>
+                                    </ul>
+                                    <p v-if="!rutina.guardada.activo" class="mt-1 text-sm text-amber-700">
+                                        Está apagada: no se arman pedidos.
+                                    </p>
+                                </template>
+                                <p v-else class="text-sm text-slate-500">
+                                    Sin rutina. Si a esta casa se le deja agua los mismos días cada
+                                    semana, anótelo aquí y el pedido aparece solo.
+                                </p>
+                            </template>
+
+                            <form v-else class="flex flex-col gap-4" @submit.prevent="guardarRutina">
+                                <div>
+                                    <p class="mb-1 text-sm font-medium text-agua-950">Qué días</p>
+                                    <div class="flex flex-wrap gap-2">
+                                        <label
+                                            v-for="dia in DIAS"
+                                            :key="dia.numero"
+                                            class="cursor-pointer rounded-lg border px-3 py-2 text-sm font-medium transition"
+                                            :class="rutina.dias.includes(dia.numero)
+                                                ? 'border-marca-500 bg-marca-50 text-marca-700'
+                                                : 'border-slate-200 text-slate-600'"
+                                        >
+                                            <input
+                                                v-model="rutina.dias"
+                                                type="checkbox"
+                                                :value="dia.numero"
+                                                class="sr-only"
+                                            >
+                                            {{ dia.corto }}
+                                        </label>
+                                    </div>
+                                </div>
+
+                                <div>
+                                    <p class="mb-1 text-sm font-medium text-agua-950">Qué se le deja</p>
+                                    <ul class="flex flex-col gap-2">
+                                        <li
+                                            v-for="producto in productosVendibles"
+                                            :key="producto.id"
+                                            class="flex items-center justify-between gap-3"
+                                        >
+                                            <span class="min-w-0 truncate text-sm text-slate-700">
+                                                {{ producto.nombre }}
+                                            </span>
+                                            <input
+                                                v-model="rutina.cantidades[producto.id]"
+                                                type="number"
+                                                min="0"
+                                                max="9999"
+                                                placeholder="0"
+                                                :aria-label="`Cuántos ${producto.nombre}`"
+                                                class="w-20 shrink-0 rounded-lg border border-slate-300 px-2 py-1.5 text-center text-sm focus:border-marca-500 focus:ring-2 focus:ring-marca-200 focus:outline-none"
+                                            >
+                                        </li>
+                                    </ul>
+                                </div>
+
+                                <label class="flex items-center gap-2 text-sm">
+                                    <input
+                                        v-model="rutina.activo"
+                                        type="checkbox"
+                                        class="size-4 rounded border-slate-300 text-marca-600 focus:ring-marca-300"
+                                    >
+                                    <span class="text-slate-700">La rutina está andando</span>
+                                </label>
+
+                                <p v-if="rutina.error" role="alert" class="text-sm text-red-700">
+                                    {{ rutina.error }}
+                                </p>
+
+                                <div class="flex flex-wrap gap-3">
+                                    <button
+                                        type="submit"
+                                        :disabled="rutina.guardando"
+                                        class="rounded-lg bg-marca-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-60"
+                                    >
+                                        {{ rutina.guardando ? 'Guardando…' : 'Guardar la rutina' }}
+                                    </button>
+                                    <button
+                                        type="button"
+                                        class="text-sm font-medium text-slate-500"
+                                        @click="rutina.abierto = false"
+                                    >
+                                        Cancelar
+                                    </button>
+                                    <button
+                                        v-if="rutina.guardada"
+                                        type="button"
+                                        class="text-sm font-medium text-red-600 hover:text-red-700"
+                                        @click="quitarRutina"
+                                    >
+                                        Quitar la rutina
+                                    </button>
+                                </div>
+                            </form>
+                        </div>
                     </section>
 
                     <!-- Estado de cuenta -->
@@ -380,7 +669,7 @@ onMounted(cargar)
                                             </p>
                                             <p class="text-xs text-slate-500">{{ movimiento.concepto }}</p>
                                             <p v-if="movimiento.vencido" class="text-xs font-medium text-red-600">
-                                                Vencido hace {{ movimiento.dias_de_atraso }} días
+                                                Vencido hace {{ plural(movimiento.dias_de_atraso, 'día') }}
                                             </p>
                                         </td>
                                         <td class="cifras py-3 pr-3 text-right font-medium text-agua-950">

@@ -4,7 +4,7 @@ import { usarRuta } from '../../almacenes/ruta'
 import { usarSincronizacion } from '../../almacenes/sincronizacion'
 import { RESULTADOS } from '../../lib/baseLocal'
 import { enlaceDeMapa } from '../../lib/ubicacion'
-import { numero, quetzales } from '../../lib/formato'
+import { numero, plural, quetzales } from '../../lib/formato'
 
 const ruta = usarRuta()
 const sincronizacion = usarSincronizacion()
@@ -189,7 +189,7 @@ onMounted(() => ruta.iniciar())
                     <template v-if="siguienteParada.referencia">, {{ siguienteParada.referencia }}</template>
                 </p>
                 <p v-if="siguienteParada.garrafones_prestados > 0" class="mt-1 text-sm text-amber-700">
-                    Tiene {{ siguienteParada.garrafones_prestados }} garrafones prestados
+                    Tiene {{ plural(siguienteParada.garrafones_prestados, 'garrafón', 'garrafones') }} sin devolver
                 </p>
 
                 <div class="mt-4 flex gap-3">
@@ -264,7 +264,7 @@ onMounted(() => ruta.iniciar())
                                         debe {{ quetzales(cliente.credito.saldo) }}
                                     </span>
                                     <span v-if="cliente.garrafones_prestados > 0" class="text-slate-500">
-                                        · {{ cliente.garrafones_prestados }} garrafones
+                                        · {{ plural(cliente.garrafones_prestados, 'garrafón', 'garrafones') }}
                                     </span>
                                 </p>
                             </div>
@@ -332,7 +332,7 @@ onMounted(() => ruta.iniciar())
             </section>
 
             <p class="pb-2 text-center text-xs text-slate-400">
-                {{ numero(ruta.clientes.length) }} clientes en la ruta ·
+                {{ plural(ruta.clientes.length, 'cliente') }} en la ruta ·
                 descargado
                 {{ ruta.descargadoEn
                     ? new Date(ruta.descargadoEn).toLocaleTimeString('es-GT', { hour: 'numeric', minute: '2-digit' })

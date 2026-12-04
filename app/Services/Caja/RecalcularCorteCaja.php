@@ -47,13 +47,17 @@ class RecalcularCorteCaja
                 ->whereDate('fecha_hora', $dia)
                 ->sum('monto_deposito');
 
-            // Solo lo que de verdad salió de esta gaveta. El recibo de
-            // la luz se paga en el banco: contarlo aquí inventaría un
-            // faltante que nadie se robó.
+            /*
+             * Solo lo que de verdad salió de esta gaveta, y el día en
+             * que salió. El recibo de la luz se paga en el banco, y lo
+             * que se compró al crédito el día 1 y se pagó el 15 sale de
+             * la caja el 15: contarlos aquí inventaría un faltante que
+             * nadie se robó.
+             */
             $corte->monto_gastos = Gasto::query()
                 ->whereNull('jornada_ruta_id')
                 ->where('pagado_de_caja', true)
-                ->whereDate('fecha', $dia)
+                ->whereDate(DB::raw('coalesce(fecha_pago, fecha)'), $dia)
                 ->sum('monto');
 
             $corte->monto_debe_haber = round(

@@ -3,7 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { api, mensajeDeError } from '../../lib/api'
 import { usarSesion } from '../../almacenes/sesion'
-import { numero, quetzales } from '../../lib/formato'
+import { numero, plural, quetzales } from '../../lib/formato'
 import EncabezadoPagina from '../../componentes/EncabezadoPagina.vue'
 import Estado from '../../componentes/Estado.vue'
 
@@ -128,10 +128,10 @@ onMounted(cargar)
                             class="mt-5 border-t border-slate-100 pt-4 text-sm"
                         >
                             <p class="text-slate-600">
-                                Se llevó {{ venta.envases_entregados }} garrafones y devolvió
+                                Se llevó {{ plural(venta.envases_entregados, 'garrafón', 'garrafones') }} y devolvió
                                 {{ venta.envases_recibidos }}.
                                 <span v-if="venta.envases_prestados > 0" class="font-medium text-amber-700">
-                                    Quedaron {{ venta.envases_prestados }} prestados.
+                                    {{ venta.envases_prestados === 1 ? 'Quedó 1 prestado' : `Quedaron ${venta.envases_prestados} prestados` }}.
                                 </span>
                             </p>
                         </div>

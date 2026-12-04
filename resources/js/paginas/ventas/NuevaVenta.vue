@@ -2,7 +2,7 @@
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { api, erroresDeValidacion, mensajeDeError } from '../../lib/api'
-import { numero, quetzales } from '../../lib/formato'
+import { numero, plural, quetzales } from '../../lib/formato'
 import EncabezadoPagina from '../../componentes/EncabezadoPagina.vue'
 import BuscadorCliente from '../../componentes/BuscadorCliente.vue'
 import Estado from '../../componentes/Estado.vue'
@@ -391,7 +391,7 @@ onMounted(async () => {
                             v-if="prestados > 0"
                             class="mt-3 rounded-lg bg-amber-50 px-3 py-2.5 text-sm text-amber-800"
                         >
-                            Quedan {{ prestados }} garrafones prestados.
+                            {{ prestados === 1 ? 'Queda 1 garrafón prestado' : `Quedan ${prestados} garrafones prestados` }}.
                             <template v-if="!cliente">
                                 <strong>Hay que indicar el cliente</strong> para saber a quién reclamárselos.
                             </template>
@@ -400,7 +400,7 @@ onMounted(async () => {
                             v-else-if="prestados < 0"
                             class="mt-3 rounded-lg bg-blue-50 px-3 py-2.5 text-sm text-blue-800"
                         >
-                            Devuelve {{ -prestados }} garrafones de más: se le descuentan de los que tenía prestados.
+                            Devuelve {{ plural(-prestados, 'garrafón', 'garrafones') }} de más: se le descuentan de los que tenía prestados.
                         </p>
                     </section>
                 </div>

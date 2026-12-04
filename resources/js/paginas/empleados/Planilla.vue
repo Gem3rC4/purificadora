@@ -179,6 +179,7 @@ async function cambiarEstado(linea, estado) {
                                 <th class="px-4 py-3 font-semibold">Empleado</th>
                                 <th class="px-4 py-3 text-right font-semibold">Sueldo</th>
                                 <th class="px-4 py-3 text-right font-semibold">Garrafones</th>
+                                <th class="px-4 py-3 text-right font-semibold">Casas</th>
                                 <th class="px-4 py-3 text-right font-semibold">Comisión</th>
                                 <th class="px-4 py-3 text-right font-semibold">Descuentos</th>
                                 <th class="px-4 py-3 text-right font-semibold">A pagar</th>
@@ -194,6 +195,14 @@ async function cambiarEstado(linea, estado) {
                                     </td>
                                     <td class="cifras px-4 py-3 text-right text-slate-700">{{ quetzales(fila.salario_base) }}</td>
                                     <td class="cifras px-4 py-3 text-right text-slate-700">{{ numero(fila.garrafones_entregados) }}</td>
+                                    <!-- Casas atendidas de las que tocó: dice quién recorrió y quién no. -->
+                                    <td class="cifras px-4 py-3 text-right text-slate-700">
+                                        <template v-if="fila.paradas > 0">
+                                            {{ numero(fila.casas_atendidas) }}
+                                            <span class="text-xs text-slate-400">de {{ numero(fila.paradas) }}</span>
+                                        </template>
+                                        <span v-else class="text-slate-400">—</span>
+                                    </td>
                                     <td class="cifras px-4 py-3 text-right text-slate-700">{{ quetzales(fila.comision) }}</td>
                                     <td class="cifras px-4 py-3 text-right" :class="fila.descuentos > 0 ? 'text-red-700' : 'text-slate-400'">
                                         {{ fila.descuentos > 0 ? `−${quetzales(fila.descuentos)}` : '—' }}
@@ -218,7 +227,7 @@ async function cambiarEstado(linea, estado) {
                                     </td>
                                 </tr>
                                 <tr v-if="abierto === fila.empleado.id" class="bg-slate-50/70">
-                                    <td colspan="7" class="px-4 py-3">
+                                    <td colspan="8" class="px-4 py-3">
                                         <ul class="flex flex-col gap-2">
                                             <li
                                                 v-for="linea in fila.detalle_descuentos"

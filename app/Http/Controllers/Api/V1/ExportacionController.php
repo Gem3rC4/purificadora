@@ -47,7 +47,7 @@ class ExportacionController extends Controller
         [$desde, $hasta] = $this->periodo($request);
 
         $gastos = Gasto::query()
-            ->with(['categoria', 'empleado', 'vehiculo', 'jornada.ruta'])
+            ->with(['categoria', 'proveedor', 'empleado', 'vehiculo', 'jornada.ruta'])
             ->whereDate('fecha', '>=', $desde)
             ->whereDate('fecha', '<=', $hasta)
             ->orderBy('fecha')
@@ -117,7 +117,7 @@ class ExportacionController extends Controller
                 $gasto->fecha->format('d/m/Y'),
                 $gasto->descripcion,
                 $gasto->categoria?->nombre ?? 'Sin categoría',
-                $gasto->proveedor,
+                $gasto->proveedor?->nombre,
                 $gasto->con_comprobante ? ($gasto->numero_comprobante ?: 'Sí') : 'Sin comprobante',
                 $gasto->forma_pago,
                 $gasto->jornada?->ruta?->nombre,

@@ -2,7 +2,7 @@
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { usarRuta } from '../../almacenes/ruta'
-import { quetzales } from '../../lib/formato'
+import { plural, quetzales } from '../../lib/formato'
 
 const route = useRoute()
 const router = useRouter()
@@ -137,7 +137,7 @@ function sumar(producto, cuanto) {
                     {{ cliente.direccion ?? 'Sin dirección' }}
                 </p>
                 <p v-if="cliente?.garrafones_prestados > 0" class="mt-1 text-sm text-amber-700">
-                    Tiene {{ cliente.garrafones_prestados }} garrafones prestados
+                    Tiene {{ plural(cliente.garrafones_prestados, 'garrafón', 'garrafones') }} sin devolver
                 </p>
                 <p v-if="cliente && Number(cliente.credito.saldo) > 0" class="text-sm text-amber-700">
                     Debe {{ quetzales(cliente.credito.saldo) }}
