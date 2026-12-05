@@ -41,6 +41,20 @@ class PlanillaTest extends TestCase
         ]);
     }
 
+    /**
+     * El mes entero, que es cuando el sueldo entra completo. A media
+     * quincena la planilla paga los días que van, no el mes.
+     *
+     * @return array<string, string>
+     */
+    private function mesCompleto(): array
+    {
+        return [
+            'desde' => today()->startOfMonth()->toDateString(),
+            'hasta' => today()->endOfMonth()->toDateString(),
+        ];
+    }
+
     public function test_la_comision_sale_de_los_garrafones_que_entrego(): void
     {
         JornadaRuta::factory()->create([
@@ -52,7 +66,7 @@ class PlanillaTest extends TestCase
         ]);
 
         $this->actingAs($this->admin, 'sanctum')
-            ->getJson(route('api.v1.planilla.index'))
+            ->getJson(route('api.v1.planilla.index', $this->mesCompleto()))
             ->assertOk()
             ->assertJsonPath('data.0.garrafones_entregados', 80)
             ->assertJsonPath('data.0.comision', fn ($m) => (float) $m === 40.0)
@@ -88,7 +102,7 @@ class PlanillaTest extends TestCase
         ]);
 
         $this->actingAs($this->admin, 'sanctum')
-            ->getJson(route('api.v1.planilla.index'))
+            ->getJson(route('api.v1.planilla.index', $this->mesCompleto()))
             ->assertOk()
             ->assertJsonPath('data.0.descuentos', fn ($m) => (float) $m === 100.0)
             ->assertJsonPath('data.0.a_pagar', fn ($m) => (float) $m === 2900.0);

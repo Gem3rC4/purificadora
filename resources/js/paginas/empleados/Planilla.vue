@@ -129,9 +129,18 @@ async function cambiarEstado(linea, estado) {
     <div class="flex flex-col gap-6">
         <EncabezadoPagina
             titulo="Planilla"
-            descripcion="Sueldo, comisión por garrafón y lo que se le descuenta a cada quien."
+            descripcion="Sueldo por días trabajados, comisión por garrafón y lo que se le descuenta a cada quien."
             volver-a="/empleados"
-        />
+        >
+            <template #acciones>
+                <RouterLink
+                    to="/empleados/asistencia"
+                    class="rounded-xl border border-slate-200 bg-white px-5 py-3 text-sm font-semibold text-agua-900 transition hover:border-marca-300 hover:text-marca-700"
+                >
+                    Asistencia
+                </RouterLink>
+            </template>
+        </EncabezadoPagina>
 
         <section class="flex flex-wrap items-end gap-3 rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200/70">
             <label class="flex flex-col gap-1.5">
@@ -165,6 +174,9 @@ async function cambiarEstado(linea, estado) {
                     <div class="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200/70">
                         <p class="text-sm text-slate-500">Descuentos</p>
                         <p class="cifras text-2xl font-bold text-red-700">−{{ quetzales(planilla.totales.descuentos) }}</p>
+                        <p v-if="planilla.totales.descontado_por_faltas > 0" class="mt-2 text-sm text-slate-500">
+                            Aparte, {{ quetzales(planilla.totales.descontado_por_faltas) }} de días no trabajados.
+                        </p>
                     </div>
                     <div class="rounded-2xl bg-marca-600 p-5 text-white shadow-sm">
                         <p class="text-sm text-white/80">A pagar</p>
@@ -177,6 +189,7 @@ async function cambiarEstado(linea, estado) {
                         <thead class="bg-slate-50 text-xs tracking-wide text-slate-500 uppercase">
                             <tr>
                                 <th class="px-4 py-3 font-semibold">Empleado</th>
+                                <th class="px-4 py-3 text-right font-semibold">Días</th>
                                 <th class="px-4 py-3 text-right font-semibold">Sueldo</th>
                                 <th class="px-4 py-3 text-right font-semibold">Garrafones</th>
                                 <th class="px-4 py-3 text-right font-semibold">Casas</th>
@@ -193,7 +206,25 @@ async function cambiarEstado(linea, estado) {
                                         <p class="font-medium text-agua-950">{{ fila.empleado.nombre }}</p>
                                         <p class="text-xs text-slate-500">{{ fila.empleado.puesto }}</p>
                                     </td>
-                                    <td class="cifras px-4 py-3 text-right text-slate-700">{{ quetzales(fila.salario_base) }}</td>
+                                    <!-- Cómo se repartió el mes: lo primero que se
+                                         pregunta cuando el sueldo no sale redondo -->
+                                    <td class="cifras px-4 py-3 text-right">
+                                        <span class="font-medium text-agua-950">{{ numero(fila.dias.dias_pagados) }}</span>
+                                        <span class="text-slate-400"> de {{ numero(fila.dias.dias) }}</span>
+                                        <p v-if="fila.dias.no_pagados > 0" class="text-xs text-red-700">
+                                            {{ numero(fila.dias.no_pagados) }} sin pagar
+                                        </p>
+                                    </td>
+                                    <td class="cifras px-4 py-3 text-right text-slate-700">
+                                        {{ quetzales(fila.sueldo) }}
+                                        <p
+                                            v-if="fila.descontado_por_faltas > 0"
+                                            class="text-xs text-slate-500"
+                                            :title="`Sueldo del periodo completo: ${quetzales(fila.salario_base)}`"
+                                        >
+                                            −{{ quetzales(fila.descontado_por_faltas) }}
+                                        </p>
+                                    </td>
                                     <td class="cifras px-4 py-3 text-right text-slate-700">{{ numero(fila.garrafones_entregados) }}</td>
                                     <!-- Casas atendidas de las que tocó: dice quién recorrió y quién no. -->
                                     <td class="cifras px-4 py-3 text-right text-slate-700">
@@ -227,7 +258,30 @@ async function cambiarEstado(linea, estado) {
                                     </td>
                                 </tr>
                                 <tr v-if="abierto === fila.empleado.id" class="bg-slate-50/70">
-                                    <td colspan="8" class="px-4 py-3">
+                                    <td colspan="9" class="px-4 py-3">
+                                        <!-- Los días que no se trabajaron normal -->
+                                        <div v-if="fila.dias_marcados.length" class="mb-3">
+                                            <p class="mb-1.5 text-xs font-semibold tracking-wide text-slate-500 uppercase">
+                                                Días marcados
+                                            </p>
+                                            <ul class="flex flex-wrap gap-2">
+                                                <li
+                                                    v-for="dia in fila.dias_marcados"
+                                                    :key="dia.fecha"
+                                                    class="rounded-lg bg-white px-3 py-1.5 text-xs ring-1 ring-slate-200/70"
+                                                >
+                                                    <span class="font-medium text-agua-950">
+                                                        {{ fechaLarga(dia.fecha) }}
+                                                    </span>
+                                                    · {{ dia.texto }}<template v-if="dia.justificada"> (justificada)</template>
+                                                    <span :class="dia.se_paga ? 'text-emerald-700' : 'text-red-700'">
+                                                        · {{ dia.se_paga ? 'se paga' : 'no se paga' }}
+                                                    </span>
+                                                    <span v-if="dia.motivo" class="text-slate-500"> · {{ dia.motivo }}</span>
+                                                </li>
+                                            </ul>
+                                        </div>
+
                                         <ul class="flex flex-col gap-2">
                                             <li
                                                 v-for="linea in fila.detalle_descuentos"

@@ -57,6 +57,13 @@ onMounted(cargar)
             <template #acciones>
                 <RouterLink
                     v-if="sesion.esAdmin"
+                    to="/empleados/asistencia"
+                    class="rounded-xl border border-slate-200 px-5 py-3 text-sm font-semibold text-agua-900 transition hover:border-marca-300"
+                >
+                    Asistencia
+                </RouterLink>
+                <RouterLink
+                    v-if="sesion.esAdmin"
                     to="/empleados/planilla"
                     class="rounded-xl border border-slate-200 px-5 py-3 text-sm font-semibold text-agua-900 transition hover:border-marca-300"
                 >

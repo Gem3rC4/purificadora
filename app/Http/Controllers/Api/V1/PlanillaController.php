@@ -4,10 +4,12 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Exceptions\ReglaDeNegocio;
 use App\Http\Controllers\Controller;
+use App\Models\Asistencia;
 use App\Models\DescuentoEmpleado;
 use App\Models\Empleado;
 use App\Models\JornadaRuta;
 use App\Models\VisitaRuta;
+use App\Services\Planilla\ContarDiasDeSueldo;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -25,15 +27,23 @@ class PlanillaController extends Controller
     /** Estados en los que puede estar un descuento. */
     private const ESTADOS = ['pendiente', 'aplicado', 'perdonado'];
 
-    public function index(Request $request): JsonResponse
+    public function index(Request $request, ContarDiasDeSueldo $contarDias): JsonResponse
     {
         [$desde, $hasta] = $this->periodo($request);
 
         $empleados = Empleado::query()
-            ->with('usuario')
+            ->with(['usuario', 'horario'])
             ->where('activo', true)
             ->orderBy('nombre')
             ->get();
+
+        // Lo que no se le paga de cada quien: faltas sin goce, permisos
+        // sin sueldo, días suspendido por el IGSS.
+        $asistencias = Asistencia::query()
+            ->whereDate('fecha', '>=', $desde)
+            ->whereDate('fecha', '<=', $hasta)
+            ->get()
+            ->groupBy('empleado_id');
 
         // Los garrafones que entregó cada repartidor en el periodo: es
         // sobre lo que se le paga la comisión.
@@ -77,12 +87,31 @@ class PlanillaController extends Controller
             $garrafonesPorEmpleado,
             $paradasPorEmpleado,
             $descuentos,
+            $asistencias,
+            $contarDias,
+            $desde,
+            $hasta,
         ) {
             $garrafones = (int) ($garrafonesPorEmpleado[$empleado->id] ?? 0);
             $comision = round($garrafones * (float) $empleado->comision_por_garrafon, 2);
 
             $suyos = $descuentos->get($empleado->id, collect());
             $porCobrar = round((float) $suyos->where('estado', 'pendiente')->sum('monto'), 2);
+
+            /*
+             * El sueldo que de verdad le toca.
+             *
+             * El salario está guardado por mes; aquí se parte en días y
+             * se le quitan los que no se le pagan. Antes salía el mes
+             * completo aunque hubiera entrado el día 20 o hubiera
+             * faltado cuatro días.
+             */
+            $suyas = $asistencias->get($empleado->id, collect());
+            $dias = $contarDias($empleado, $desde, $hasta, $suyas);
+
+            $salarioDiario = round((float) $empleado->salario_base / ContarDiasDeSueldo::DIAS_DEL_MES, 2);
+            $sueldo = round($salarioDiario * $dias['dias_pagados'], 2);
+            $descontadoPorFaltas = round($salarioDiario * $dias['no_pagados'], 2);
 
             return [
                 'empleado' => [
@@ -91,6 +120,30 @@ class PlanillaController extends Controller
                     'puesto' => $empleado->puesto,
                 ],
                 'salario_base' => round((float) $empleado->salario_base, 2),
+                'salario_diario' => $salarioDiario,
+                // Cómo se repartió el mes: lo primero que se pregunta
+                // cuando el sueldo no sale redondo.
+                'dias' => $dias,
+                'sueldo' => $sueldo,
+                'descontado_por_faltas' => $descontadoPorFaltas,
+                'faltas' => [
+                    'total' => $suyas->where('estado', Asistencia::FALTA)->count(),
+                    'justificadas' => $suyas
+                        ->where('estado', Asistencia::FALTA)
+                        ->where('justificada', true)
+                        ->count(),
+                ],
+                'dias_marcados' => $suyas
+                    ->filter(fn (Asistencia $a) => $a->estado !== Asistencia::PRESENTE)
+                    ->map(fn (Asistencia $a) => [
+                        'fecha' => $a->fecha->toDateString(),
+                        'estado' => $a->estado,
+                        'texto' => Asistencia::COMO_SE_DICE[$a->estado] ?? $a->estado,
+                        'se_paga' => $a->se_paga,
+                        'justificada' => $a->justificada,
+                        'motivo' => $a->motivo,
+                    ])
+                    ->values(),
                 'garrafones_entregados' => $garrafones,
                 'casas_atendidas' => (int) ($paradasPorEmpleado[$empleado->id]?->atendidas ?? 0),
                 'paradas' => (int) ($paradasPorEmpleado[$empleado->id]?->paradas ?? 0),
@@ -98,7 +151,7 @@ class PlanillaController extends Controller
                 'comision' => $comision,
                 'descuentos' => $porCobrar,
                 // Lo que se le entrega en la mano.
-                'a_pagar' => round((float) $empleado->salario_base + $comision - $porCobrar, 2),
+                'a_pagar' => round($sueldo + $comision - $porCobrar, 2),
                 'detalle_descuentos' => $suyos->map(fn (DescuentoEmpleado $d) => [
                     'id' => $d->id,
                     'fecha' => $d->fecha,
@@ -118,7 +171,8 @@ class PlanillaController extends Controller
                 'hasta' => $hasta->toDateString(),
             ],
             'totales' => [
-                'salarios' => round((float) $filas->sum('salario_base'), 2),
+                'salarios' => round((float) $filas->sum('sueldo'), 2),
+                'descontado_por_faltas' => round((float) $filas->sum('descontado_por_faltas'), 2),
                 'comisiones' => round((float) $filas->sum('comision'), 2),
                 'descuentos' => round((float) $filas->sum('descuentos'), 2),
                 'a_pagar' => round((float) $filas->sum('a_pagar'), 2),

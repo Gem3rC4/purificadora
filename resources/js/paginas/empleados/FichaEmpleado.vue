@@ -31,6 +31,8 @@ async function cargar() {
         const { data } = await api.get(`/empleados/${route.params.id}`)
         empleado.value = data.data
 
+        await cargarHorario()
+
         if (['repartidor', 'ayudante'].includes(empleado.value.puesto)) {
             await cargarJornadas()
         }
@@ -40,6 +42,52 @@ async function cargar() {
         cargando.value = false
     }
 }
+
+/*
+ * El horario de la semana.
+ *
+ * Es lo que decide si un día sin venir es una falta o es su descanso,
+ * así que se edita aquí y no en una pantalla escondida.
+ */
+const horario = ref([])
+const editandoHorario = ref(false)
+const guardandoHorario = ref(false)
+const errorDelHorario = ref('')
+
+async function cargarHorario() {
+    try {
+        const { data } = await api.get(`/empleados/${route.params.id}/horario`)
+
+        horario.value = data.data.dias
+    } catch {
+        // Sin horario la ficha sirve igual; se asume de lunes a sábado.
+    }
+}
+
+async function guardarHorario() {
+    guardandoHorario.value = true
+    errorDelHorario.value = ''
+
+    try {
+        const { data } = await api.put(`/empleados/${route.params.id}/horario`, {
+            dias: horario.value.map((dia) => ({
+                dia: dia.dia,
+                trabaja: dia.trabaja,
+                hora_entrada: dia.trabaja ? (dia.hora_entrada || null) : null,
+                hora_salida: dia.trabaja ? (dia.hora_salida || null) : null,
+            })),
+        })
+
+        horario.value = data.data.dias
+        editandoHorario.value = false
+    } catch (e) {
+        errorDelHorario.value = mensajeDeError(e, 'No se pudo guardar el horario.')
+    } finally {
+        guardandoHorario.value = false
+    }
+}
+
+const diasQueTrabaja = computed(() => horario.value.filter((dia) => dia.trabaja).length)
 
 async function cargarJornadas() {
     try {
@@ -144,6 +192,92 @@ onMounted(cargar)
                     </section>
 
                     <div class="flex min-w-0 flex-col gap-6 lg:col-span-2">
+                        <!-- Qué días y a qué horas trabaja -->
+                        <section v-if="sesion.esAdmin" class="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200/70">
+                            <header class="mb-4 flex flex-wrap items-center justify-between gap-3">
+                                <div>
+                                    <h2 class="text-lg font-semibold text-agua-950">Su horario</h2>
+                                    <p class="text-sm text-slate-500">
+                                        Trabaja {{ diasQueTrabaja }} de los 7 días de la semana.
+                                    </p>
+                                </div>
+                                <button
+                                    v-if="!editandoHorario"
+                                    type="button"
+                                    class="text-sm font-semibold text-marca-600 hover:text-marca-700"
+                                    @click="editandoHorario = true"
+                                >
+                                    Cambiar
+                                </button>
+                            </header>
+
+                            <ul class="divide-y divide-slate-100">
+                                <li
+                                    v-for="dia in horario"
+                                    :key="dia.dia"
+                                    class="flex flex-wrap items-center justify-between gap-3 py-2.5"
+                                >
+                                    <span class="w-24 font-medium" :class="dia.trabaja ? 'text-agua-950' : 'text-slate-400'">
+                                        {{ dia.nombre }}
+                                    </span>
+
+                                    <template v-if="editandoHorario">
+                                        <label class="flex items-center gap-2 text-sm">
+                                            <input
+                                                v-model="dia.trabaja"
+                                                type="checkbox"
+                                                class="size-4 rounded border-slate-300 text-marca-600 focus:ring-marca-300"
+                                            >
+                                            <span class="text-slate-600">Trabaja</span>
+                                        </label>
+                                        <div class="flex items-center gap-2">
+                                            <input
+                                                v-model="dia.hora_entrada"
+                                                type="time"
+                                                :disabled="!dia.trabaja"
+                                                :aria-label="`${dia.nombre}: hora de entrada`"
+                                                class="rounded-lg border border-slate-300 px-2 py-1.5 text-sm disabled:bg-slate-50 disabled:text-slate-400"
+                                            >
+                                            <span class="text-slate-400">a</span>
+                                            <input
+                                                v-model="dia.hora_salida"
+                                                type="time"
+                                                :disabled="!dia.trabaja"
+                                                :aria-label="`${dia.nombre}: hora de salida`"
+                                                class="rounded-lg border border-slate-300 px-2 py-1.5 text-sm disabled:bg-slate-50 disabled:text-slate-400"
+                                            >
+                                        </div>
+                                    </template>
+
+                                    <span v-else class="text-sm" :class="dia.trabaja ? 'text-slate-600' : 'text-slate-400'">
+                                        {{ dia.en_palabras }}
+                                    </span>
+                                </li>
+                            </ul>
+
+                            <p v-if="errorDelHorario" role="alert" class="mt-3 rounded-lg bg-red-50 px-3 py-2.5 text-sm text-red-700">
+                                {{ errorDelHorario }}
+                            </p>
+
+                            <div v-if="editandoHorario" class="mt-4 flex flex-wrap gap-3">
+                                <button
+                                    type="button"
+                                    :disabled="guardandoHorario"
+                                    class="rounded-xl bg-marca-600 px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-60"
+                                    @click="guardarHorario"
+                                >
+                                    {{ guardandoHorario ? 'Guardando…' : 'Guardar el horario' }}
+                                </button>
+                                <button
+                                    type="button"
+                                    class="text-sm font-medium text-slate-500"
+                                    @click="editandoHorario = false; cargarHorario()"
+                                >
+                                    Cancelar
+                                </button>
+                            </div>
+                        </section>
+
                         <section class="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200/70">
                             <h2 class="mb-4 text-lg font-semibold text-agua-950">Por descontar</h2>
 

@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\V1\AsistenciaController;
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\BitacoraController;
 use App\Http\Controllers\Api\V1\CategoriaGastoController;
@@ -13,6 +14,7 @@ use App\Http\Controllers\Api\V1\EmpresaController;
 use App\Http\Controllers\Api\V1\ExportacionController;
 use App\Http\Controllers\Api\V1\GarrafonController;
 use App\Http\Controllers\Api\V1\GastoController;
+use App\Http\Controllers\Api\V1\HorarioEmpleadoController;
 use App\Http\Controllers\Api\V1\InicioController;
 use App\Http\Controllers\Api\V1\InventarioController;
 use App\Http\Controllers\Api\V1\JornadaRutaController;
@@ -274,6 +276,22 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
              * descuenta a cada quien. Es del dueño, no del mostrador.
              */
             Route::get('planilla', [PlanillaController::class, 'index'])->name('planilla.index');
+
+            /*
+             * La asistencia y el horario. Es lo que decide si el sueldo
+             * del mes sale completo, así que es cosa del dueño.
+             */
+            Route::get('asistencias', [AsistenciaController::class, 'index'])
+                ->name('asistencias.index');
+            Route::post('asistencias', [AsistenciaController::class, 'store'])
+                ->name('asistencias.store');
+            Route::delete('asistencias/{asistencia}', [AsistenciaController::class, 'destroy'])
+                ->name('asistencias.destroy');
+
+            Route::get('empleados/{empleado}/horario', [HorarioEmpleadoController::class, 'show'])
+                ->name('empleados.horario.show');
+            Route::put('empleados/{empleado}/horario', [HorarioEmpleadoController::class, 'guardar'])
+                ->name('empleados.horario.guardar');
             Route::post('planilla/descuentos', [PlanillaController::class, 'guardarDescuento'])
                 ->name('planilla.descuentos.store');
             Route::put('planilla/descuentos/{descuento}', [PlanillaController::class, 'cambiarDescuento'])
