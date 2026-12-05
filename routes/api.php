@@ -71,12 +71,17 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         /*
          * Pedidos y ventas. El repartidor sí vende y sí anota pedidos desde
          * la ruta, pero anular una venta es cosa de oficina.
+         *
+         * Solo puede dar de alta: las listas completas —todas las ventas
+         * de la purificadora, mostrador incluido— son de oficina, y su
+         * celular no las necesita porque lo que él vendió hoy le llega
+         * dentro de su propia jornada.
          */
         Route::apiResource('pedidos', PedidoController::class)
-            ->only(['index', 'show', 'store']);
+            ->only(['store']);
 
         Route::apiResource('ventas', VentaController::class)
-            ->only(['index', 'show', 'store']);
+            ->only(['store']);
 
         /*
          * Rutas del día. El repartidor consulta la suya y registra el
@@ -110,13 +115,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
          * abono es de oficina.
          */
         Route::apiResource('cobros', CobroController::class)
-            ->only(['index', 'show', 'store']);
-
-        Route::get('creditos/resumen', [CreditoController::class, 'resumen'])
-            ->name('creditos.resumen');
-
-        Route::get('creditos/vencidos', [CreditoController::class, 'vencidos'])
-            ->name('creditos.vencidos');
+            ->only(['store']);
 
         Route::get('clientes/{cliente}/estado-cuenta', [CreditoController::class, 'estadoCuenta'])
             ->name('clientes.estado-cuenta');
@@ -161,10 +160,34 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
             ->only(['index'])
             ->parameters(['categorias-gasto' => 'categoria']);
 
+        /*
+         * Anotar sí; leer el libro entero no. En la lista de gastos está
+         * el recibo de la luz, el alquiler y lo que se le compró al
+         * proveedor: eso no tiene por qué ir en el celular de la ruta.
+         */
         Route::apiResource('gastos', GastoController::class)
-            ->only(['index', 'show', 'store']);
+            ->only(['store']);
 
         Route::middleware('rol:admin,operador')->group(function () {
+            /*
+             * La cartera de toda la purificadora y las listas de ventas,
+             * abonos, pedidos y gastos: informacion de oficina.
+             */
+            Route::get('creditos/resumen', [CreditoController::class, 'resumen'])
+                ->name('creditos.resumen');
+
+            Route::get('creditos/vencidos', [CreditoController::class, 'vencidos'])
+                ->name('creditos.vencidos');
+
+            Route::apiResource('ventas', VentaController::class)
+                ->only(['index', 'show']);
+
+            Route::apiResource('cobros', CobroController::class)
+                ->only(['index', 'show']);
+
+            Route::apiResource('gastos', GastoController::class)
+                ->only(['index', 'show']);
+
             Route::apiResource('clientes', ClienteController::class)
                 ->except(['index', 'show']);
 
@@ -175,7 +198,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
                 ->name('clientes.precios');
 
             Route::apiResource('pedidos', PedidoController::class)
-                ->only(['update', 'destroy']);
+                ->only(['index', 'show', 'update', 'destroy']);
 
             /*
              * Las rutinas: «a esta casa, tanto, estos días». Son de
