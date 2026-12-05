@@ -160,9 +160,34 @@ class InicioController extends Controller
                     'titulo' => "{$jornada->ruta?->nombre} con faltante de Q ".number_format((float) $jornada->faltante, 2),
                     'detalle' => "Revisar cuadre con {$jornada->repartidor?->nombre}",
                     'jornada_ruta_id' => $jornada->id,
-                    'ir_a' => "/rutas/{$jornada->id}",
+                    'ir_a' => "/rutas/jornada/{$jornada->id}",
                 ];
             }
+        }
+
+        /*
+         * La ruta de otro día que nunca se cerró.
+         *
+         * Mientras siga abierta, sus garrafones no están ni vendidos ni
+         * de vuelta en la bodega, y el efectivo de ese día nunca se
+         * contó. Además deja amarrados al repartidor y al camión, que
+         * no pueden volver a salir.
+         */
+        $sinCerrar = JornadaRuta::with(['ruta', 'repartidor'])
+            ->whereDate('fecha', '<', today())
+            ->whereNotIn('estado', [JornadaRuta::ESTADO_CERRADA, JornadaRuta::ESTADO_ANULADA])
+            ->orderBy('fecha')
+            ->get();
+
+        foreach ($sinCerrar as $jornada) {
+            $alertas[] = [
+                'tipo' => 'ruta_sin_cerrar',
+                'nivel' => 'urgente',
+                'titulo' => "{$jornada->ruta?->nombre} quedó sin cerrar del ".$jornada->fecha->format('d/m/Y'),
+                'detalle' => "Cuadrar con {$jornada->repartidor?->nombre}: el camión y la ruta siguen ocupados",
+                'jornada_ruta_id' => $jornada->id,
+                'ir_a' => "/rutas/jornada/{$jornada->id}",
+            ];
         }
 
         $vencidos = MovimientoCredito::query()

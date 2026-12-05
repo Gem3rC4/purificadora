@@ -10,6 +10,7 @@ use App\Models\MovimientoInventario;
 use App\Models\Producto;
 use App\Models\Ruta;
 use App\Models\User;
+use App\Models\Vehiculo;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -34,7 +35,15 @@ class CargarCamion
             $fecha = isset($datos['fecha']) ? Carbon::parse($datos['fecha']) : today();
 
             $this->exigirRutaLibre($datos['ruta_id'], $fecha);
-            $this->exigirRepartidorLibre($datos['repartidor_id'], $fecha);
+            $this->exigirPersonaLibre($datos['repartidor_id'], $fecha, 'repartidor_id');
+
+            if (! empty($datos['ayudante_id'])) {
+                $this->exigirPersonaLibre($datos['ayudante_id'], $fecha, 'ayudante_id');
+            }
+
+            if (! empty($datos['vehiculo_id'])) {
+                $this->exigirVehiculoLibre($datos['vehiculo_id'], $fecha);
+            }
 
             $jornada = JornadaRuta::create([
                 'empresa_id' => $empresaId,
@@ -98,20 +107,53 @@ class CargarCamion
         }
     }
 
-    /** Y un repartidor no puede ir en dos camiones a la vez. */
-    private function exigirRepartidorLibre(int $repartidorId, Carbon $fecha): void
+    /**
+     * Y una persona no puede ir en dos camiones a la vez.
+     *
+     * Da igual en cuál de los dos asientos vaya: el que hoy es ayudante
+     * de una ruta no puede estar manejando otra, y al revés. Si la
+     * pantalla lo dejara pasar, los garrafones y el efectivo de dos
+     * rutas se le cargarían a la misma persona.
+     */
+    private function exigirPersonaLibre(int $empleadoId, Carbon $fecha, string $campo): void
     {
-        $ocupado = JornadaRuta::where('repartidor_id', $repartidorId)
+        $ocupado = JornadaRuta::query()
+            ->whereDate('fecha', $fecha)
+            ->whereNotIn('estado', [JornadaRuta::ESTADO_CERRADA, JornadaRuta::ESTADO_ANULADA])
+            ->where(fn ($q) => $q
+                ->where('repartidor_id', $empleadoId)
+                ->orWhere('ayudante_id', $empleadoId))
+            ->exists();
+
+        if ($ocupado) {
+            $empleado = Empleado::find($empleadoId);
+
+            throw new ReglaDeNegocio(
+                "{$empleado?->nombre} ya anda en otra ruta ese día.",
+                $campo,
+            );
+        }
+    }
+
+    /**
+     * Un camión tampoco se parte en dos.
+     *
+     * Sin esto se podía mandar el mismo camión en las tres rutas del
+     * día, y la pantalla lo daba por bueno.
+     */
+    private function exigirVehiculoLibre(int $vehiculoId, Carbon $fecha): void
+    {
+        $ocupado = JornadaRuta::where('vehiculo_id', $vehiculoId)
             ->whereDate('fecha', $fecha)
             ->whereNotIn('estado', [JornadaRuta::ESTADO_CERRADA, JornadaRuta::ESTADO_ANULADA])
             ->exists();
 
         if ($ocupado) {
-            $empleado = Empleado::find($repartidorId);
+            $vehiculo = Vehiculo::find($vehiculoId);
 
             throw new ReglaDeNegocio(
-                "{$empleado?->nombre} ya anda en otra ruta ese día.",
-                'repartidor_id',
+                "El «{$vehiculo?->nombre}» ya salió en otra ruta ese día.",
+                'vehiculo_id',
             );
         }
     }

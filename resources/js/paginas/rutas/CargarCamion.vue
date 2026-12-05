@@ -13,6 +13,8 @@ const rutas = ref([])
 const repartidores = ref([])
 const vehiculos = ref([])
 const productos = ref([])
+/** Las rutas que ya andan afuera hoy, para no volver a ofrecerlas. */
+const jornadasDeHoy = ref([])
 const cargando = ref(true)
 const guardando = ref(false)
 const error = ref('')
@@ -36,17 +38,19 @@ async function cargar() {
     error.value = ''
 
     try {
-        const [r, e, v, p] = await Promise.all([
+        const [r, e, v, p, j] = await Promise.all([
             api.get('/rutas'),
             api.get('/empleados', { params: { puesto: 'repartidor' } }),
             api.get('/vehiculos'),
             api.get('/productos', { params: { solo_vendibles: 1 } }),
+            api.get('/jornadas'),
         ])
 
         rutas.value = r.data.data
         repartidores.value = e.data.data
         vehiculos.value = v.data.data
         productos.value = p.data.data
+        jornadasDeHoy.value = j.data.data
 
         // El garrafón va primero y ya en foco: es lo que siempre se carga.
         for (const producto of productos.value) {
@@ -58,6 +62,54 @@ async function cargar() {
         cargando.value = false
     }
 }
+
+/*
+ * Lo que ya salió hoy y todavía no vuelve.
+ *
+ * Una ruta cerrada no cuenta: el segundo viaje de la tarde es normal y
+ * entonces el camión y la gente quedan libres otra vez.
+ */
+const afueraAhora = computed(() =>
+    jornadasDeHoy.value.filter((j) => j.estado !== 'cerrada' && j.estado !== 'anulada'),
+)
+
+const rutasAfuera = computed(() => new Set(afueraAhora.value.map((j) => j.ruta?.id)))
+
+const genteAfuera = computed(
+    () =>
+        new Set(
+            afueraAhora.value.flatMap((j) => [j.repartidor?.id, j.ayudante?.id]).filter(Boolean),
+        ),
+)
+
+const vehiculosAfuera = computed(() => new Set(afueraAhora.value.map((j) => j.vehiculo?.id)))
+
+const rutasLibres = computed(() => rutas.value.filter((r) => !rutasAfuera.value.has(r.id)))
+
+const repartidoresLibres = computed(() =>
+    repartidores.value.filter((e) => !genteAfuera.value.has(e.id)),
+)
+
+/** El ayudante, además, no puede ser el mismo que va manejando. */
+const ayudantesPosibles = computed(() =>
+    repartidoresLibres.value.filter((e) => e.id !== formulario.repartidor_id),
+)
+
+const vehiculosLibres = computed(() =>
+    vehiculos.value.filter((v) => !vehiculosAfuera.value.has(v.id)),
+)
+
+/*
+ * Cuando ya no queda ruta o repartidor libre, la lista se queda vacía y
+ * sola no explica nada. Más vale decirlo.
+ */
+const todasLasRutasAfuera = computed(
+    () => rutas.value.length > 0 && rutasLibres.value.length === 0,
+)
+
+const todosLosRepartidoresAfuera = computed(
+    () => repartidores.value.length > 0 && repartidoresLibres.value.length === 0,
+)
 
 const productosOrdenados = computed(() =>
     [...productos.value].sort((a, b) => (a.tipo === 'garrafon' ? -1 : b.tipo === 'garrafon' ? 1 : 0)),
@@ -134,10 +186,13 @@ onMounted(cargar)
                                 <template #default="{ id }">
                                     <select :id="id" v-model="formulario.ruta_id" required :class="CLASE_CONTROL">
                                         <option value="">Elija la ruta</option>
-                                        <option v-for="ruta in rutas" :key="ruta.id" :value="ruta.id">
+                                        <option v-for="ruta in rutasLibres" :key="ruta.id" :value="ruta.id">
                                             {{ ruta.nombre }}
                                         </option>
                                     </select>
+                                    <p v-if="todasLasRutasAfuera" class="mt-1.5 text-sm text-slate-500">
+                                        Todas las rutas andan afuera. Cierre una para volver a cargarla.
+                                    </p>
                                 </template>
                             </Campo>
 
@@ -145,10 +200,17 @@ onMounted(cargar)
                                 <template #default="{ id }">
                                     <select :id="id" v-model="formulario.repartidor_id" required :class="CLASE_CONTROL">
                                         <option value="">Elija el repartidor</option>
-                                        <option v-for="empleado in repartidores" :key="empleado.id" :value="empleado.id">
+                                        <option
+                                            v-for="empleado in repartidoresLibres"
+                                            :key="empleado.id"
+                                            :value="empleado.id"
+                                        >
                                             {{ empleado.nombre }}
                                         </option>
                                     </select>
+                                    <p v-if="todosLosRepartidoresAfuera" class="mt-1.5 text-sm text-slate-500">
+                                        Todos los repartidores andan afuera.
+                                    </p>
                                 </template>
                             </Campo>
 
@@ -156,7 +218,11 @@ onMounted(cargar)
                                 <template #default="{ id }">
                                     <select :id="id" v-model="formulario.ayudante_id" :class="CLASE_CONTROL">
                                         <option value="">Va solo</option>
-                                        <option v-for="empleado in repartidores" :key="empleado.id" :value="empleado.id">
+                                        <option
+                                            v-for="empleado in ayudantesPosibles"
+                                            :key="empleado.id"
+                                            :value="empleado.id"
+                                        >
                                             {{ empleado.nombre }}
                                         </option>
                                     </select>
@@ -167,7 +233,7 @@ onMounted(cargar)
                                 <template #default="{ id }">
                                     <select :id="id" v-model="formulario.vehiculo_id" :class="CLASE_CONTROL">
                                         <option value="">Sin especificar</option>
-                                        <option v-for="vehiculo in vehiculos" :key="vehiculo.id" :value="vehiculo.id">
+                                        <option v-for="vehiculo in vehiculosLibres" :key="vehiculo.id" :value="vehiculo.id">
                                             {{ vehiculo.nombre }}
                                         </option>
                                     </select>

@@ -145,6 +145,42 @@ class InicioTest extends TestCase
 
         $this->assertNotNull($faltante);
         $this->assertStringContainsString('50.00', $faltante['titulo']);
+
+        // El enlace tiene que llevar a la pantalla del cuadre y no a
+        // «Página no encontrada», que es donde caía antes.
+        $this->assertSame("/rutas/jornada/{$jornada->id}", $faltante['ir_a']);
+    }
+
+    /**
+     * La ruta que quedó abierta de otro día: mientras siga así, sus
+     * garrafones no están en ningún lado y el camión no puede salir.
+     */
+    public function test_una_ruta_sin_cerrar_de_otro_dia_sale_como_alerta(): void
+    {
+        $jornada = JornadaRuta::factory()->paraEmpresa($this->empresa)->create([
+            'fecha' => today()->subDays(2),
+            'estado' => JornadaRuta::ESTADO_EN_RUTA,
+        ]);
+
+        $alerta = collect($this->inicio()->json('data.alertas'))
+            ->firstWhere('tipo', 'ruta_sin_cerrar');
+
+        $this->assertNotNull($alerta);
+        $this->assertSame($jornada->id, $alerta['jornada_ruta_id']);
+        $this->assertStringContainsString(today()->subDays(2)->format('d/m/Y'), $alerta['titulo']);
+        $this->assertSame("/rutas/jornada/{$jornada->id}", $alerta['ir_a']);
+    }
+
+    public function test_la_ruta_cerrada_de_otro_dia_no_molesta(): void
+    {
+        JornadaRuta::factory()->paraEmpresa($this->empresa)->create([
+            'fecha' => today()->subDays(2),
+            'estado' => JornadaRuta::ESTADO_CERRADA,
+        ]);
+
+        $this->assertNull(
+            collect($this->inicio()->json('data.alertas'))->firstWhere('tipo', 'ruta_sin_cerrar'),
+        );
     }
 
     public function test_los_creditos_vencidos_salen_como_alerta(): void

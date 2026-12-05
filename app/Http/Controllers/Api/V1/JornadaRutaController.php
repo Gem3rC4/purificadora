@@ -50,7 +50,9 @@ class JornadaRutaController extends Controller
         $sinRangoDeFechas = ! isset($validado['desde']) && ! isset($validado['hasta']);
 
         $jornadas = JornadaRuta::query()
-            ->with(['ruta', 'repartidor', 'vehiculo'])
+            // El ayudante hace falta en la pantalla de cargar: quien ya
+            // salió de ayudante tampoco puede salir manejando otra.
+            ->with(['ruta', 'repartidor', 'ayudante', 'vehiculo'])
             // El faltante de un compañero es información de planilla: el
             // repartidor solo ve las rutas en las que va él.
             ->when($this->empleadoDelRepartidor($request), fn ($q, $empleadoId) => $q

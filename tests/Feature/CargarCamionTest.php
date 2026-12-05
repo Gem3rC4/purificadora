@@ -48,6 +48,103 @@ class CargarCamionTest extends TestCase
         ]);
     }
 
+    /** Otra ruta y otro repartidor, para los choques. */
+    private function otraRuta(): Ruta
+    {
+        return Ruta::factory()->create([
+            'empresa_id' => $this->empresa->id,
+            'nombre' => 'Ruta 3 · Aldeas',
+        ]);
+    }
+
+    private function otroEmpleado(string $nombre = 'Mario García'): Empleado
+    {
+        return Empleado::factory()->create([
+            'empresa_id' => $this->empresa->id,
+            'nombre' => $nombre,
+        ]);
+    }
+
+    public function test_nadie_se_ayuda_a_si_mismo(): void
+    {
+        $this->cargar(['ayudante_id' => $this->repartidor->id])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('ayudante_id');
+
+        $this->assertDatabaseCount('jornadas_ruta', 0);
+    }
+
+    public function test_el_ayudante_de_una_ruta_no_puede_manejar_otra(): void
+    {
+        $mario = $this->otroEmpleado();
+
+        $this->cargar(['ayudante_id' => $mario->id])->assertCreated();
+
+        // Mario ya salió de ayudante: no puede salir manejando la otra.
+        $this->cargar([
+            'ruta_id' => $this->otraRuta()->id,
+            'repartidor_id' => $mario->id,
+        ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('repartidor_id');
+    }
+
+    public function test_el_que_maneja_una_ruta_no_puede_ir_de_ayudante_en_otra(): void
+    {
+        $mario = $this->otroEmpleado();
+
+        $this->cargar()->assertCreated();
+
+        $this->cargar([
+            'ruta_id' => $this->otraRuta()->id,
+            'repartidor_id' => $mario->id,
+            'ayudante_id' => $this->repartidor->id,
+        ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('ayudante_id');
+    }
+
+    public function test_el_mismo_camion_no_sale_en_dos_rutas(): void
+    {
+        $camion = Vehiculo::factory()->create([
+            'empresa_id' => $this->empresa->id,
+            'nombre' => 'Camión 1',
+        ]);
+
+        $this->cargar(['vehiculo_id' => $camion->id])->assertCreated();
+
+        $this->cargar([
+            'ruta_id' => $this->otraRuta()->id,
+            'repartidor_id' => $this->otroEmpleado()->id,
+            'vehiculo_id' => $camion->id,
+        ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('vehiculo_id');
+
+        $this->assertDatabaseCount('jornadas_ruta', 1);
+    }
+
+    /** Cerrada la salida de la mañana, el camión queda libre otra vez. */
+    public function test_el_camion_vuelve_a_quedar_libre_cuando_la_ruta_cierra(): void
+    {
+        $camion = Vehiculo::factory()->create([
+            'empresa_id' => $this->empresa->id,
+            'nombre' => 'Camión 1',
+        ]);
+
+        $primera = JornadaRuta::findOrFail(
+            $this->cargar(['vehiculo_id' => $camion->id])->json('data.id'),
+        );
+
+        $primera->update(['estado' => JornadaRuta::ESTADO_CERRADA]);
+
+        $this->cargar([
+            'ruta_id' => $this->otraRuta()->id,
+            'repartidor_id' => $this->otroEmpleado()->id,
+            'vehiculo_id' => $camion->id,
+        ])->assertCreated();
+    }
+
     private function cargar(array $datos = []): TestResponse
     {
         return $this->actingAs($this->operador, 'sanctum')

@@ -32,7 +32,8 @@ class AbrirJornadaRequest extends FormRequest
                     ->whereNull('deleted_at'),
             ],
             'repartidor_id' => ['required', $empleadoDeLaEmpresa],
-            'ayudante_id' => ['nullable', $empleadoDeLaEmpresa],
+            // Nadie se ayuda a sí mismo: si va solo, va solo.
+            'ayudante_id' => ['nullable', 'different:repartidor_id', $empleadoDeLaEmpresa],
             'vehiculo_id' => [
                 'nullable',
                 Rule::exists('vehiculos', 'id')
@@ -61,6 +62,7 @@ class AbrirJornadaRequest extends FormRequest
         return [
             'carga.required' => 'Indique qué lleva el camión.',
             'repartidor_id.required' => 'Indique quién sale con la ruta.',
+            'ayudante_id.different' => 'El ayudante tiene que ser otra persona. Si va solo, deje «Va solo».',
         ];
     }
 }
