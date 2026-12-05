@@ -147,29 +147,36 @@ onMounted(cargar)
                 </p>
 
                 <div class="relative -mx-5 overflow-x-auto px-5">
-                    <table class="w-full min-w-[720px] text-sm">
+                    <table class="w-full text-sm md:min-w-[720px]">
                         <thead>
                             <tr class="border-b border-slate-200 text-left text-slate-500">
-                                <th class="pb-3 pr-3 font-medium">Número</th>
-                                <th class="pb-3 pr-3 font-medium">Hora</th>
+                                <th class="hidden pb-3 pr-3 font-medium md:table-cell">Número</th>
+                                <th class="hidden pb-3 pr-3 font-medium md:table-cell">Hora</th>
                                 <th class="pb-3 pr-3 font-medium">Cliente</th>
-                                <th class="pb-3 pr-3 font-medium">Dónde</th>
-                                <th class="pb-3 pr-3 font-medium">Pago</th>
+                                <th class="hidden pb-3 pr-3 font-medium md:table-cell">Dónde</th>
+                                <th class="hidden pb-3 pr-3 font-medium md:table-cell">Pago</th>
                                 <th class="pb-3 pr-3 text-right font-medium">Total</th>
                                 <th class="pb-3 font-medium"><span class="sr-only">Ver</span></th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-slate-100">
                             <tr v-for="venta in ventas" :key="venta.id" :class="venta.estado === 'anulada' ? 'text-slate-400' : ''">
-                                <td class="py-3 pr-3 font-semibold" :class="venta.estado === 'anulada' ? '' : 'text-agua-950'">
+                                <td class="hidden py-3 pr-3 font-semibold md:table-cell" :class="venta.estado === 'anulada' ? '' : 'text-agua-950'">
                                     {{ venta.numero }}
                                     <span v-if="venta.estado === 'anulada'" class="block text-xs font-medium text-red-500">Anulada</span>
                                 </td>
-                                <td class="py-3 pr-3">{{ horaCorta(venta.fecha_hora) }}</td>
-                                <td class="py-3 pr-3">{{ venta.cliente?.nombre ?? 'Mostrador' }}</td>
-                                <td class="py-3 pr-3">{{ venta.canal === 'ruta' ? 'Ruta' : 'Mostrador' }}</td>
-                                <td class="py-3 pr-3">{{ FORMAS[venta.forma_pago] }}</td>
-                                <td class="cifras py-3 pr-3 text-right font-semibold" :class="venta.estado === 'anulada' ? 'line-through' : 'text-agua-950'">
+                                <td class="hidden py-3 pr-3 md:table-cell">{{ horaCorta(venta.fecha_hora) }}</td>
+                                <td class="py-3 pr-3">
+                                    {{ venta.cliente?.nombre ?? 'Mostrador' }}
+                                    <span class="block text-xs text-slate-500 md:hidden">
+                                        {{ venta.numero }} · {{ horaCorta(venta.fecha_hora) }} ·
+                                        {{ FORMAS[venta.forma_pago] }}
+                                        <span v-if="venta.estado === 'anulada'" class="font-medium text-red-500">· anulada</span>
+                                    </span>
+                                </td>
+                                <td class="hidden py-3 pr-3 md:table-cell">{{ venta.canal === 'ruta' ? 'Ruta' : 'Mostrador' }}</td>
+                                <td class="hidden py-3 pr-3 md:table-cell">{{ FORMAS[venta.forma_pago] }}</td>
+                                <td class="cifras py-3 pr-3 text-right font-semibold whitespace-nowrap" :class="venta.estado === 'anulada' ? 'line-through' : 'text-agua-950'">
                                     {{ quetzales(venta.total) }}
                                 </td>
                                 <td class="py-3 text-right">

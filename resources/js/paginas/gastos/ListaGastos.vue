@@ -189,13 +189,13 @@ onMounted(() => {
                 </p>
 
                 <div class="relative -mx-5 overflow-x-auto px-5">
-                    <table class="w-full min-w-[720px] text-sm">
+                    <table class="w-full text-sm md:min-w-[720px]">
                         <thead>
                             <tr class="border-b border-slate-200 text-left text-slate-500">
-                                <th class="pb-3 pr-3 font-medium">Fecha</th>
+                                <th class="hidden pb-3 pr-3 font-medium md:table-cell">Fecha</th>
                                 <th class="pb-3 pr-3 font-medium">Descripción</th>
-                                <th class="pb-3 pr-3 font-medium">Categoría</th>
-                                <th class="pb-3 pr-3 font-medium">Comprobante</th>
+                                <th class="hidden pb-3 pr-3 font-medium md:table-cell">Categoría</th>
+                                <th class="hidden pb-3 pr-3 font-medium md:table-cell">Comprobante</th>
                                 <th class="pb-3 pr-3 text-right font-medium">Monto</th>
                                 <th class="pb-3 font-medium"><span class="sr-only">Acciones</span></th>
                             </tr>
@@ -203,11 +203,15 @@ onMounted(() => {
                         <tbody class="divide-y divide-slate-100">
                             <template v-for="gasto in gastos" :key="gasto.id">
                                 <tr>
-                                    <td class="py-3 pr-3 whitespace-nowrap text-slate-600">
+                                    <td class="hidden py-3 pr-3 whitespace-nowrap text-slate-600 md:table-cell">
                                         {{ new Date(`${gasto.fecha.slice(0, 10)}T12:00`).toLocaleDateString('es-GT') }}
                                     </td>
                                     <td class="py-3 pr-3">
                                         <p class="font-medium text-agua-950">{{ gasto.descripcion }}</p>
+                                        <p class="text-xs text-slate-500 md:hidden">
+                                            {{ new Date(`${gasto.fecha.slice(0, 10)}T12:00`).toLocaleDateString('es-GT') }}
+                                            <template v-if="gasto.categoria?.nombre"> · {{ gasto.categoria.nombre }}</template>
+                                        </p>
                                         <p v-if="gasto.jornada_ruta_id" class="text-xs text-slate-500">
                                             Gasto de ruta
                                             <span v-if="!gasto.con_comprobante" class="text-amber-700">
@@ -216,11 +220,11 @@ onMounted(() => {
                                         </p>
                                         <p v-else-if="gasto.proveedor" class="text-xs text-slate-500">{{ gasto.proveedor.nombre }}</p>
                                     </td>
-                                    <td class="py-3 pr-3 text-slate-700">{{ gasto.categoria?.nombre ?? '—' }}</td>
-                                    <td class="py-3 pr-3 text-slate-600">
+                                    <td class="hidden py-3 pr-3 text-slate-700 md:table-cell">{{ gasto.categoria?.nombre ?? '—' }}</td>
+                                    <td class="hidden py-3 pr-3 text-slate-600 md:table-cell">
                                         {{ gasto.con_comprobante ? gasto.numero_comprobante : 'Sin comprobante' }}
                                     </td>
-                                    <td class="cifras py-3 pr-3 text-right font-semibold text-agua-950">
+                                    <td class="cifras py-3 pr-3 text-right font-semibold whitespace-nowrap text-agua-950">
                                         {{ quetzales(gasto.monto) }}
                                     </td>
                                     <td class="py-3 text-right whitespace-nowrap">

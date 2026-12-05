@@ -423,7 +423,7 @@ function resumenDeCaja(ruta) {
                 <GraficaVentas :dias="datos.ventas_ultimos_7_dias" />
 
                 <!-- Pedidos pendientes -->
-                <section class="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200/70">
+                <section class="min-w-0 rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200/70">
                     <header class="mb-4 flex items-center justify-between gap-3">
                         <h2 class="text-lg font-semibold text-agua-950">
                             Pedidos pendientes

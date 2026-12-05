@@ -168,13 +168,13 @@ onMounted(() => cargar())
                     </p>
 
                     <div v-else class="relative -mx-5 overflow-x-auto px-5">
-                        <table class="w-full min-w-[680px] text-sm">
+                        <table class="w-full text-sm md:min-w-[680px]">
                             <thead>
                                 <tr class="border-b border-slate-200 text-left text-slate-500">
                                     <th class="pb-3 pr-3 font-medium">Cliente</th>
-                                    <th class="pb-3 pr-3 font-medium">Teléfono</th>
-                                    <th class="pb-3 pr-3 font-medium">Ruta</th>
-                                    <th class="pb-3 pr-3 text-right font-medium">Debe</th>
+                                    <th class="hidden pb-3 pr-3 font-medium md:table-cell">Teléfono</th>
+                                    <th class="hidden pb-3 pr-3 font-medium md:table-cell">Ruta</th>
+                                    <th class="hidden pb-3 pr-3 text-right font-medium md:table-cell">Debe</th>
                                     <th class="pb-3 pr-3 text-right font-medium">Vencido</th>
                                     <th class="pb-3 font-medium"><span class="sr-only">Acciones</span></th>
                                 </tr>
@@ -188,18 +188,27 @@ onMounted(() => cargar())
                                         >
                                             {{ cliente.nombre }}
                                         </RouterLink>
+                                        <span class="block text-xs text-slate-500 md:hidden">
+                                            Debe {{ quetzales(cliente.credito.saldo) }}
+                                            <template v-if="cliente.telefono">
+                                                ·
+                                                <a :href="`tel:${cliente.telefono}`" class="text-marca-600">
+                                                    {{ cliente.telefono }}
+                                                </a>
+                                            </template>
+                                        </span>
                                     </td>
-                                    <td class="py-3 pr-3 text-slate-700">
+                                    <td class="hidden py-3 pr-3 text-slate-700 md:table-cell">
                                         <a v-if="cliente.telefono" :href="`tel:${cliente.telefono}`" class="hover:text-marca-700">
                                             {{ cliente.telefono }}
                                         </a>
                                         <span v-else>—</span>
                                     </td>
-                                    <td class="py-3 pr-3 text-slate-700">{{ cliente.ruta?.nombre ?? '—' }}</td>
-                                    <td class="cifras py-3 pr-3 text-right font-semibold text-agua-950">
+                                    <td class="hidden py-3 pr-3 text-slate-700 md:table-cell">{{ cliente.ruta?.nombre ?? '—' }}</td>
+                                    <td class="cifras hidden py-3 pr-3 text-right font-semibold text-agua-950 md:table-cell">
                                         {{ quetzales(cliente.credito.saldo) }}
                                     </td>
-                                    <td class="cifras py-3 pr-3 text-right font-semibold text-amber-700">
+                                    <td class="cifras py-3 pr-3 text-right font-semibold whitespace-nowrap text-amber-700">
                                         {{ quetzales(cliente.credito.vencido ?? 0) }}
                                     </td>
                                     <td class="py-3 text-right whitespace-nowrap">

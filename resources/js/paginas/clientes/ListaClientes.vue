@@ -259,7 +259,45 @@ onMounted(() => {
                     </button>
                 </template>
 
-                <div class="relative -mx-5 overflow-x-auto px-5">
+                <!--
+                    En el celular la tabla no cabe: siete columnas en 390
+                    píxeles se leen con lupa y de lado. Cada cliente va en
+                    su propia tarjeta, y la tabla vuelve en pantalla grande.
+                -->
+                <ul class="divide-y divide-slate-100 md:hidden">
+                    <li v-for="cliente in clientes" :key="cliente.id">
+                        <RouterLink :to="`/clientes/${cliente.id}`" class="block py-3">
+                            <div class="flex items-baseline justify-between gap-3">
+                                <p class="font-semibold text-agua-950">{{ cliente.nombre }}</p>
+                                <span
+                                    v-if="Number(cliente.credito.saldo) > 0"
+                                    class="cifras shrink-0 text-sm font-semibold text-amber-700"
+                                >{{ quetzales(cliente.credito.saldo) }}</span>
+                            </div>
+                            <p class="text-xs text-slate-500">
+                                {{ TIPOS[cliente.tipo] }}
+                                <template v-if="cliente.direccion"> · {{ cliente.direccion }}</template>
+                                <span v-if="!cliente.activo" class="font-medium text-amber-700"> · dado de baja</span>
+                            </p>
+                            <p class="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-slate-500">
+                                <span v-if="cliente.telefono">{{ cliente.telefono }}</span>
+                                <span v-if="cliente.ruta?.nombre">{{ cliente.ruta.nombre }}</span>
+                                <span v-if="cliente.garrafones_prestados > 0">
+                                    {{ numero(cliente.garrafones_prestados) }} garrafones prestados
+                                </span>
+                                <span
+                                    :class="cliente.dias_sin_comprar === null
+                                        || cliente.dias_sin_comprar === undefined
+                                        || cliente.dias_sin_comprar >= DIAS_SIN_COMPRAR
+                                        ? 'font-semibold text-amber-700'
+                                        : ''"
+                                >{{ ultimaCompra(cliente) }}</span>
+                            </p>
+                        </RouterLink>
+                    </li>
+                </ul>
+
+                <div class="relative -mx-5 hidden overflow-x-auto px-5 md:block">
                     <table class="w-full min-w-[880px] text-sm">
                         <thead>
                             <tr class="border-b border-slate-200 text-left text-slate-500">

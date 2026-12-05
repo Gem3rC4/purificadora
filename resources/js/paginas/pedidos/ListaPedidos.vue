@@ -195,22 +195,22 @@ onMounted(() => {
                 @reintentar="cargar"
             >
                 <div class="relative -mx-5 overflow-x-auto px-5">
-                    <table class="w-full min-w-[780px] text-sm">
+                    <table class="w-full text-sm md:min-w-[780px]">
                         <thead>
                             <tr class="border-b border-slate-200 text-left text-slate-500">
-                                <th class="pb-3 pr-3 font-medium">Número</th>
+                                <th class="hidden pb-3 pr-3 font-medium md:table-cell">Número</th>
                                 <th class="pb-3 pr-3 font-medium">Cliente</th>
-                                <th class="pb-3 pr-3 font-medium">Pedido</th>
-                                <th class="pb-3 pr-3 font-medium">Entrega</th>
-                                <th class="pb-3 pr-3 font-medium">Ruta</th>
-                                <th class="pb-3 pr-3 font-medium">Estado</th>
+                                <th class="hidden pb-3 pr-3 font-medium md:table-cell">Pedido</th>
+                                <th class="hidden pb-3 pr-3 font-medium md:table-cell">Entrega</th>
+                                <th class="hidden pb-3 pr-3 font-medium md:table-cell">Ruta</th>
+                                <th class="hidden pb-3 pr-3 font-medium md:table-cell">Estado</th>
                                 <th class="pb-3 font-medium"><span class="sr-only">Acciones</span></th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-slate-100">
                             <template v-for="pedido in pedidos" :key="pedido.id">
                                 <tr>
-                                    <td class="py-3 pr-3">
+                                    <td class="hidden py-3 pr-3 md:table-cell">
                                         <span class="font-semibold text-agua-950">{{ pedido.numero }}</span>
                                         <span class="block text-xs text-slate-500">{{ ORIGENES[pedido.origen] }}</span>
                                     </td>
@@ -224,8 +224,20 @@ onMounted(() => {
                                         <span class="block text-xs text-slate-500">
                                             {{ pedido.direccion_entrega ?? pedido.cliente.direccion ?? 'Sin dirección' }}
                                         </span>
+                                        <span class="block text-xs text-slate-500 md:hidden">
+                                            {{ pedido.items.reduce((s, i) => s + i.cantidad, 0) }} garrafones ·
+                                            {{ quetzales(pedido.total_estimado) }} ·
+                                            {{ pedido.forma_pago_prevista === 'credito' ? 'crédito' : 'contado' }}
+                                        </span>
+                                        <span class="mt-1 flex flex-wrap items-center gap-x-2 text-xs text-slate-500 md:hidden">
+                                            <span class="rounded-full px-2 py-0.5 font-semibold" :class="ESTADOS[pedido.estado].clase">
+                                                {{ ESTADOS[pedido.estado].texto }}
+                                            </span>
+                                            <span>{{ pedido.numero }}</span>
+                                            <span v-if="pedido.ruta?.nombre">{{ pedido.ruta.nombre }}</span>
+                                        </span>
                                     </td>
-                                    <td class="py-3 pr-3">
+                                    <td class="hidden py-3 pr-3 md:table-cell">
                                         <span class="cifras font-medium text-agua-950">
                                             {{ pedido.items.reduce((s, i) => s + i.cantidad, 0) }}
                                         </span>
@@ -235,29 +247,29 @@ onMounted(() => {
                                             {{ pedido.forma_pago_prevista === 'credito' ? 'crédito' : 'contado' }}
                                         </span>
                                     </td>
-                                    <td class="py-3 pr-3 text-slate-700">
+                                    <td class="hidden py-3 pr-3 text-slate-700 md:table-cell">
                                         {{ pedido.fecha_entrega
                                             ? new Date(`${pedido.fecha_entrega.slice(0, 10)}T12:00`).toLocaleDateString('es-GT')
                                             : '—' }}
                                     </td>
-                                    <td class="py-3 pr-3 text-slate-700">{{ pedido.ruta?.nombre ?? '—' }}</td>
-                                    <td class="py-3 pr-3">
+                                    <td class="hidden py-3 pr-3 text-slate-700 md:table-cell">{{ pedido.ruta?.nombre ?? '—' }}</td>
+                                    <td class="hidden py-3 pr-3 md:table-cell">
                                         <span class="rounded-full px-2.5 py-1 text-xs font-semibold" :class="ESTADOS[pedido.estado].clase">
                                             {{ ESTADOS[pedido.estado].texto }}
                                         </span>
                                     </td>
-                                    <td class="py-3 text-right whitespace-nowrap">
+                                    <td class="py-3 text-right align-top md:whitespace-nowrap">
                                         <template v-if="['pendiente', 'asignado'].includes(pedido.estado) && !sesion.esRepartidor">
                                             <button
                                                 type="button"
-                                                class="text-sm font-medium text-marca-600 hover:text-marca-700"
+                                                class="block w-full text-right text-sm font-medium whitespace-nowrap text-marca-600 hover:text-marca-700 md:inline md:w-auto"
                                                 @click="abrir(pedido, 'asignar')"
                                             >
                                                 Asignar a ruta
                                             </button>
                                             <button
                                                 type="button"
-                                                class="ml-3 text-sm font-medium text-slate-400 hover:text-red-600"
+                                                class="mt-1 block w-full text-right text-sm font-medium whitespace-nowrap text-slate-400 hover:text-red-600 md:mt-0 md:ml-3 md:inline md:w-auto"
                                                 @click="abrir(pedido, 'cancelar')"
                                             >
                                                 Cancelar

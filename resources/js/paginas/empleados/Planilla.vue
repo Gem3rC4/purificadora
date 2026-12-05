@@ -188,17 +188,17 @@ async function cambiarEstado(linea, estado) {
                 </section>
 
                 <section class="relative overflow-x-auto rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70">
-                    <table class="w-full min-w-[720px] text-left text-sm">
+                    <table class="w-full text-left text-sm md:min-w-[720px]">
                         <thead class="bg-slate-50 text-xs tracking-wide text-slate-500 uppercase">
                             <tr>
                                 <th class="px-4 py-3 font-semibold">Empleado</th>
-                                <th class="px-4 py-3 text-right font-semibold">Días</th>
-                                <th class="px-4 py-3 text-right font-semibold">Sueldo</th>
-                                <th class="px-4 py-3 text-right font-semibold">Garrafones</th>
-                                <th class="px-4 py-3 text-right font-semibold">Casas</th>
-                                <th class="px-4 py-3 text-right font-semibold">Comisión</th>
-                                <th class="px-4 py-3 text-right font-semibold">Extras</th>
-                                <th class="px-4 py-3 text-right font-semibold">Descuentos</th>
+                                <th class="hidden px-4 py-3 text-right font-semibold md:table-cell">Días</th>
+                                <th class="hidden px-4 py-3 text-right font-semibold md:table-cell">Sueldo</th>
+                                <th class="hidden px-4 py-3 text-right font-semibold md:table-cell">Garrafones</th>
+                                <th class="hidden px-4 py-3 text-right font-semibold md:table-cell">Casas</th>
+                                <th class="hidden px-4 py-3 text-right font-semibold md:table-cell">Comisión</th>
+                                <th class="hidden px-4 py-3 text-right font-semibold md:table-cell">Extras</th>
+                                <th class="hidden px-4 py-3 text-right font-semibold md:table-cell">Descuentos</th>
                                 <th class="px-4 py-3 text-right font-semibold">A pagar</th>
                                 <th class="px-4 py-3"><span class="sr-only">Acciones</span></th>
                             </tr>
@@ -209,17 +209,26 @@ async function cambiarEstado(linea, estado) {
                                     <td class="px-4 py-3">
                                         <p class="font-medium text-agua-950">{{ fila.empleado.nombre }}</p>
                                         <p class="text-xs text-slate-500">{{ fila.empleado.puesto }}</p>
+                                        <p class="text-xs text-slate-500 md:hidden">
+                                            {{ numero(fila.dias.dias_pagados) }} de {{ numero(fila.dias.dias) }} días ·
+                                            sueldo {{ quetzales(fila.sueldo) }}
+                                            <template v-if="fila.comision > 0"> · comisión {{ quetzales(fila.comision) }}</template>
+                                            <template v-if="fila.recargos > 0"> · extras {{ quetzales(fila.recargos) }}</template>
+                                            <span v-if="fila.descuentos > 0" class="text-red-700">
+                                                · −{{ quetzales(fila.descuentos) }}
+                                            </span>
+                                        </p>
                                     </td>
                                     <!-- Cómo se repartió el mes: lo primero que se
                                          pregunta cuando el sueldo no sale redondo -->
-                                    <td class="cifras px-4 py-3 text-right">
+                                    <td class="cifras hidden px-4 py-3 text-right md:table-cell">
                                         <span class="font-medium text-agua-950">{{ numero(fila.dias.dias_pagados) }}</span>
                                         <span class="text-slate-400"> de {{ numero(fila.dias.dias) }}</span>
                                         <p v-if="fila.dias.no_pagados > 0" class="text-xs text-red-700">
                                             {{ numero(fila.dias.no_pagados) }} sin pagar
                                         </p>
                                     </td>
-                                    <td class="cifras px-4 py-3 text-right text-slate-700">
+                                    <td class="cifras hidden px-4 py-3 text-right text-slate-700 md:table-cell">
                                         {{ quetzales(fila.sueldo) }}
                                         <p
                                             v-if="fila.descontado_por_faltas > 0"
@@ -229,18 +238,18 @@ async function cambiarEstado(linea, estado) {
                                             −{{ quetzales(fila.descontado_por_faltas) }}
                                         </p>
                                     </td>
-                                    <td class="cifras px-4 py-3 text-right text-slate-700">{{ numero(fila.garrafones_entregados) }}</td>
+                                    <td class="cifras hidden px-4 py-3 text-right text-slate-700 md:table-cell">{{ numero(fila.garrafones_entregados) }}</td>
                                     <!-- Casas atendidas de las que tocó: dice quién recorrió y quién no. -->
-                                    <td class="cifras px-4 py-3 text-right text-slate-700">
+                                    <td class="cifras hidden px-4 py-3 text-right text-slate-700 md:table-cell">
                                         <template v-if="fila.paradas > 0">
                                             {{ numero(fila.casas_atendidas) }}
                                             <span class="text-xs text-slate-400">de {{ numero(fila.paradas) }}</span>
                                         </template>
                                         <span v-else class="text-slate-400">—</span>
                                     </td>
-                                    <td class="cifras px-4 py-3 text-right text-slate-700">{{ quetzales(fila.comision) }}</td>
+                                    <td class="cifras hidden px-4 py-3 text-right text-slate-700 md:table-cell">{{ quetzales(fila.comision) }}</td>
                                     <!-- El asueto que vino a trabajar y las horas que se quedó -->
-                                    <td class="cifras px-4 py-3 text-right" :class="fila.recargos > 0 ? 'text-violet-700' : 'text-slate-400'">
+                                    <td class="cifras hidden px-4 py-3 text-right md:table-cell" :class="fila.recargos > 0 ? 'text-violet-700' : 'text-slate-400'">
                                         <template v-if="fila.recargos > 0">
                                             {{ quetzales(fila.recargos) }}
                                             <p class="text-xs text-slate-500">
@@ -255,22 +264,23 @@ async function cambiarEstado(linea, estado) {
                                         </template>
                                         <span v-else>—</span>
                                     </td>
-                                    <td class="cifras px-4 py-3 text-right" :class="fila.descuentos > 0 ? 'text-red-700' : 'text-slate-400'">
+                                    <td class="cifras hidden px-4 py-3 text-right md:table-cell" :class="fila.descuentos > 0 ? 'text-red-700' : 'text-slate-400'">
                                         {{ fila.descuentos > 0 ? `−${quetzales(fila.descuentos)}` : '—' }}
                                     </td>
-                                    <td class="cifras px-4 py-3 text-right font-semibold text-agua-950">{{ quetzales(fila.a_pagar) }}</td>
-                                    <td class="px-4 py-3 text-right whitespace-nowrap">
+                                    <td class="cifras px-4 py-3 text-right font-semibold whitespace-nowrap text-agua-950">{{ quetzales(fila.a_pagar) }}</td>
+                                    <!-- Los dos botones no caben uno al lado del otro en el celular. -->
+                                    <td class="px-4 py-3 text-right align-top md:whitespace-nowrap">
                                         <button
                                             v-if="fila.detalle_descuentos.length || fila.recargos > 0 || fila.dias_marcados.length"
                                             type="button"
-                                            class="text-sm font-medium text-marca-600 hover:text-marca-700"
+                                            class="block w-full text-right text-sm font-medium whitespace-nowrap text-marca-600 hover:text-marca-700 md:inline md:w-auto"
                                             @click="abierto = abierto === fila.empleado.id ? null : fila.empleado.id"
                                         >
                                             {{ abierto === fila.empleado.id ? 'Ocultar' : 'Ver detalle' }}
                                         </button>
                                         <button
                                             type="button"
-                                            class="ml-3 text-sm font-medium text-marca-600 hover:text-marca-700"
+                                            class="mt-1 block w-full text-right text-sm font-medium whitespace-nowrap text-marca-600 hover:text-marca-700 md:mt-0 md:ml-3 md:inline md:w-auto"
                                             @click="abrirElDescuento(fila.empleado.id)"
                                         >
                                             Anotar

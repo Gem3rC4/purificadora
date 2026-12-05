@@ -141,14 +141,14 @@ onMounted(cargar)
                 </p>
 
                 <div class="relative -mx-5 overflow-x-auto px-5">
-                    <table class="w-full min-w-[760px] text-sm">
+                    <table class="w-full text-sm md:min-w-[760px]">
                         <thead>
                             <tr class="border-b border-slate-200 text-left text-slate-500">
-                                <th class="pb-3 pr-3 font-medium">Número</th>
-                                <th class="pb-3 pr-3 font-medium">Hora</th>
+                                <th class="hidden pb-3 pr-3 font-medium md:table-cell">Número</th>
+                                <th class="hidden pb-3 pr-3 font-medium md:table-cell">Hora</th>
                                 <th class="pb-3 pr-3 font-medium">Cliente</th>
-                                <th class="pb-3 pr-3 font-medium">Forma</th>
-                                <th class="pb-3 pr-3 font-medium">Boleta</th>
+                                <th class="hidden pb-3 pr-3 font-medium md:table-cell">Forma</th>
+                                <th class="hidden pb-3 pr-3 font-medium md:table-cell">Boleta</th>
                                 <th class="pb-3 pr-3 text-right font-medium">Monto</th>
                                 <th class="pb-3 font-medium"><span class="sr-only">Acciones</span></th>
                             </tr>
@@ -156,13 +156,13 @@ onMounted(cargar)
                         <tbody class="divide-y divide-slate-100">
                             <template v-for="cobro in cobros" :key="cobro.id">
                                 <tr :class="cobro.estado === 'anulado' ? 'text-slate-400' : ''">
-                                    <td class="py-3 pr-3 font-semibold" :class="cobro.estado === 'anulado' ? '' : 'text-agua-950'">
+                                    <td class="hidden py-3 pr-3 font-semibold md:table-cell" :class="cobro.estado === 'anulado' ? '' : 'text-agua-950'">
                                         {{ cobro.numero }}
                                         <span v-if="cobro.estado === 'anulado'" class="block text-xs font-medium text-red-500">
                                             Anulado
                                         </span>
                                     </td>
-                                    <td class="py-3 pr-3">{{ horaCorta(cobro.fecha_hora) }}</td>
+                                    <td class="hidden py-3 pr-3 md:table-cell">{{ horaCorta(cobro.fecha_hora) }}</td>
                                     <td class="py-3 pr-3">
                                         <RouterLink
                                             :to="`/clientes/${cobro.cliente.id}`"
@@ -170,10 +170,17 @@ onMounted(cargar)
                                         >
                                             {{ cobro.cliente.nombre }}
                                         </RouterLink>
+                                        <span class="block text-xs text-slate-500 md:hidden">
+                                            {{ cobro.numero }} · {{ horaCorta(cobro.fecha_hora) }} ·
+                                            {{ FORMAS[cobro.forma_pago] }}
+                                            <span v-if="cobro.estado === 'anulado'" class="font-medium text-red-500">
+                                                · anulado
+                                            </span>
+                                        </span>
                                     </td>
-                                    <td class="py-3 pr-3">{{ FORMAS[cobro.forma_pago] }}</td>
-                                    <td class="py-3 pr-3">{{ cobro.referencia ?? '—' }}</td>
-                                    <td class="cifras py-3 pr-3 text-right font-semibold" :class="cobro.estado === 'anulado' ? 'line-through' : 'text-agua-950'">
+                                    <td class="hidden py-3 pr-3 md:table-cell">{{ FORMAS[cobro.forma_pago] }}</td>
+                                    <td class="hidden py-3 pr-3 md:table-cell">{{ cobro.referencia ?? '—' }}</td>
+                                    <td class="cifras py-3 pr-3 text-right font-semibold whitespace-nowrap" :class="cobro.estado === 'anulado' ? 'line-through' : 'text-agua-950'">
                                         {{ quetzales(cobro.monto) }}
                                     </td>
                                     <td class="py-3 text-right whitespace-nowrap">

@@ -24,7 +24,7 @@ function altura(dia) {
 </script>
 
 <template>
-    <section class="flex flex-col rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200/70">
+    <section class="flex min-w-0 flex-col rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200/70">
         <header class="mb-6 flex flex-wrap items-baseline justify-between gap-2">
             <h2 class="text-lg font-semibold text-agua-950">Ventas de los últimos 7 días</h2>
             <p class="cifras text-sm text-slate-500">Total: {{ quetzales(total) }}</p>

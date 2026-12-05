@@ -404,12 +404,12 @@ onMounted(cargar)
                     </p>
 
                     <div v-else class="relative -mx-5 overflow-x-auto px-5">
-                        <table class="w-full min-w-[760px] text-sm">
+                        <table class="w-full text-sm md:min-w-[760px]">
                             <thead>
                                 <tr class="border-b border-slate-200 text-left text-slate-500">
                                     <th class="pb-3 pr-3 font-medium">Compra</th>
-                                    <th class="pb-3 pr-3 font-medium">Proveedor</th>
-                                    <th class="pb-3 pr-3 font-medium">Plazo</th>
+                                    <th class="hidden pb-3 pr-3 font-medium md:table-cell">Proveedor</th>
+                                    <th class="hidden pb-3 pr-3 font-medium md:table-cell">Plazo</th>
                                     <th class="pb-3 pr-3 text-right font-medium">Se debe</th>
                                     <th class="pb-3 font-medium"><span class="sr-only">Acciones</span></th>
                                 </tr>
@@ -422,6 +422,10 @@ onMounted(cargar)
                                             {{ new Date(`${cuenta.fecha.slice(0, 10)}T12:00`).toLocaleDateString('es-GT') }}
                                             <template v-if="cuenta.categoria"> · {{ cuenta.categoria.nombre }}</template>
                                         </p>
+                                        <p class="text-xs md:hidden" :class="plazo(cuenta).clase">
+                                            <template v-if="cuenta.proveedor">{{ cuenta.proveedor.nombre }} · </template>
+                                            {{ plazo(cuenta).texto }}
+                                        </p>
                                         <p v-if="cuenta.abonos?.length" class="text-xs text-slate-500">
                                             {{ plural(cuenta.abonos.length, 'abono') }}:
                                             <span v-for="(abono, i) in cuenta.abonos" :key="abono.id">
@@ -431,13 +435,13 @@ onMounted(cargar)
                                             </span>
                                         </p>
                                     </td>
-                                    <td class="py-3 pr-3 text-slate-700">
+                                    <td class="hidden py-3 pr-3 text-slate-700 md:table-cell">
                                         {{ cuenta.proveedor?.nombre ?? '—' }}
                                     </td>
-                                    <td class="py-3 pr-3" :class="plazo(cuenta).clase">
+                                    <td class="hidden py-3 pr-3 md:table-cell" :class="plazo(cuenta).clase">
                                         {{ plazo(cuenta).texto }}
                                     </td>
-                                    <td class="cifras py-3 pr-3 text-right">
+                                    <td class="cifras py-3 pr-3 text-right whitespace-nowrap">
                                         <p class="font-semibold text-agua-950">{{ quetzales(cuenta.saldo) }}</p>
                                         <p v-if="cuenta.abonado > 0" class="text-xs text-slate-500">
                                             de {{ quetzales(cuenta.monto) }}
