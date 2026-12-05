@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\V1\LoginRequest;
 use App\Http\Resources\V1\UsuarioResource;
+use App\Models\Scopes\EmpresaScope;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -52,14 +53,37 @@ class AuthController extends Controller
 
         return response()->json([
             'token' => $token,
-            'usuario' => new UsuarioResource($usuario->load('empresa', 'empleado')),
+            'usuario' => new UsuarioResource($this->conSuEmpleado($usuario)),
         ]);
     }
 
     /** Datos del usuario autenticado, para que el frontend arme su menú. */
     public function perfil(Request $request): UsuarioResource
     {
-        return new UsuarioResource($request->user()->load('empresa', 'empleado'));
+        return new UsuarioResource($this->conSuEmpleado($request->user()));
+    }
+
+    /**
+     * Carga la purificadora y el empleado del usuario.
+     *
+     * El empleado hay que traerlo diciendo de qué purificadora es. En el
+     * login todavía no hay nadie autenticado, así que el filtro de
+     * empresa —que por seguridad cierra cuando no sabe en cuál está—
+     * dejaba la relación vacía: el repartidor entraba y el sistema le
+     * decía que no era ningún empleado.
+     */
+    private function conSuEmpleado(User $usuario): User
+    {
+        $usuario->load('empresa');
+
+        if ($usuario->empresa_id === null) {
+            return $usuario;
+        }
+
+        return EmpresaScope::paraEmpresa(
+            $usuario->empresa_id,
+            fn () => $usuario->load('empleado'),
+        );
     }
 
     /**

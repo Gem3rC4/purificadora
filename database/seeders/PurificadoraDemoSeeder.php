@@ -46,6 +46,33 @@ class PurificadoraDemoSeeder extends Seeder
                 ],
             );
 
+            /*
+             * Quien atiende el mostrador. Lleva su propio rol porque no
+             * es el dueño: cobra, vende y cuadra la gaveta, pero no entra
+             * a la planilla ni a la bitácora. Va ligada a un empleado
+             * para que el faltante de caja tenga a quién anotársele.
+             */
+            $mostrador = User::firstOrCreate(
+                ['email' => 'mostrador@aguaviva.test'],
+                [
+                    'empresa_id' => $empresa->id,
+                    'name' => 'María Pérez',
+                    'password' => Hash::make('password'),
+                    'rol' => User::ROL_OPERADOR,
+                ],
+            );
+
+            $empleadaDeMostrador = Empleado::firstOrCreate(
+                ['empresa_id' => $empresa->id, 'nombre' => 'María Pérez'],
+                [
+                    'puesto' => 'mostrador',
+                    'salario_base' => 3200.00,
+                    'fecha_ingreso' => now()->subYear(),
+                ],
+            );
+
+            $empleadaDeMostrador->update(['user_id' => $mostrador->id]);
+
             // --- Productos ---
             $garrafon = Producto::firstOrCreate(
                 ['empresa_id' => $empresa->id, 'codigo' => 'GAR-5G'],

@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Empleado;
 use App\Models\Empresa;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -35,6 +36,44 @@ class AutenticacionTest extends TestCase
             'tokenable_id' => $usuario->id,
             'name' => 'celular de Pedro',
         ]);
+    }
+
+    /**
+     * El repartidor entra y el sistema tiene que saber de inmediato qué
+     * empleado es: de ahí sale cuál es su ruta. Antes venía en blanco,
+     * porque al entrar todavía no había nadie autenticado y el filtro de
+     * empresa cerraba la consulta.
+     */
+    public function test_al_entrar_el_sistema_ya_sabe_que_empleado_es(): void
+    {
+        $empresa = Empresa::factory()->create();
+        $usuario = User::factory()->repartidor()->deEmpresa($empresa)->create([
+            'email' => 'juan@aguaviva.test',
+        ]);
+
+        $empleado = Empleado::factory()->create([
+            'empresa_id' => $empresa->id,
+            'user_id' => $usuario->id,
+        ]);
+
+        $this->postJson(route('api.v1.login'), [
+            'email' => 'juan@aguaviva.test',
+            'password' => 'password',
+        ])
+            ->assertOk()
+            ->assertJsonPath('usuario.empleado_id', $empleado->id);
+    }
+
+    public function test_quien_no_es_empleado_entra_igual(): void
+    {
+        User::factory()->admin()->create(['email' => 'carlos@aguaviva.test']);
+
+        $this->postJson(route('api.v1.login'), [
+            'email' => 'carlos@aguaviva.test',
+            'password' => 'password',
+        ])
+            ->assertOk()
+            ->assertJsonPath('usuario.empleado_id', null);
     }
 
     public function test_la_contrasena_incorrecta_no_entrega_token(): void
