@@ -194,19 +194,19 @@ onMounted(cargar)
                     </p>
 
                     <div v-else class="relative -mx-5 overflow-x-auto px-5">
-                        <table class="w-full min-w-[720px] text-sm">
+                        <table class="w-full text-sm md:min-w-[720px]">
                             <thead>
                                 <tr class="border-b border-slate-200 text-left text-slate-500">
-                                    <th class="pb-3 pr-3 font-medium">Fecha</th>
+                                    <th class="hidden pb-3 pr-3 font-medium md:table-cell">Fecha</th>
                                     <th class="pb-3 pr-3 font-medium">Qué se compró</th>
-                                    <th class="pb-3 pr-3 font-medium">Comprobante</th>
-                                    <th class="pb-3 pr-3 font-medium">Cómo quedó</th>
+                                    <th class="hidden pb-3 pr-3 font-medium md:table-cell">Comprobante</th>
+                                    <th class="hidden pb-3 pr-3 font-medium md:table-cell">Cómo quedó</th>
                                     <th class="pb-3 text-right font-medium">Monto</th>
                                 </tr>
                             </thead>
                             <tbody class="divide-y divide-slate-100">
                                 <tr v-for="compra in compras" :key="compra.id">
-                                    <td class="py-3 pr-3 whitespace-nowrap text-slate-600">
+                                    <td class="hidden py-3 pr-3 whitespace-nowrap text-slate-600 md:table-cell">
                                         {{ fecha(compra.fecha) }}
                                     </td>
                                     <td class="py-3 pr-3">
@@ -214,11 +214,24 @@ onMounted(cargar)
                                         <p v-if="compra.categoria" class="text-xs text-slate-500">
                                             {{ compra.categoria.nombre }}
                                         </p>
+                                        <p class="text-xs md:hidden">
+                                            <span class="text-slate-500">{{ fecha(compra.fecha) }} · </span>
+                                            <span v-if="!compra.al_credito" class="text-slate-500">pagada</span>
+                                            <span v-else-if="compra.fecha_pago" class="text-slate-500">
+                                                saldada el {{ fecha(compra.fecha_pago) }}
+                                            </span>
+                                            <span v-else-if="compra.vencido" class="font-semibold text-red-700">
+                                                debe {{ quetzales(compra.saldo) }} · vencida
+                                            </span>
+                                            <span v-else class="font-medium text-amber-700">
+                                                debe {{ quetzales(compra.saldo) }}
+                                            </span>
+                                        </p>
                                     </td>
-                                    <td class="py-3 pr-3 text-slate-600">
+                                    <td class="hidden py-3 pr-3 text-slate-600 md:table-cell">
                                         {{ compra.numero_comprobante ?? '—' }}
                                     </td>
-                                    <td class="py-3 pr-3">
+                                    <td class="hidden py-3 pr-3 md:table-cell">
                                         <span v-if="!compra.al_credito" class="text-slate-500">Pagada</span>
                                         <span v-else-if="compra.fecha_pago" class="text-slate-500">
                                             Saldada el {{ fecha(compra.fecha_pago) }}
@@ -230,7 +243,7 @@ onMounted(cargar)
                                             Debe {{ quetzales(compra.saldo) }}
                                         </span>
                                     </td>
-                                    <td class="cifras py-3 text-right font-semibold text-agua-950">
+                                    <td class="cifras py-3 text-right font-semibold whitespace-nowrap text-agua-950">
                                         {{ quetzales(compra.monto) }}
                                     </td>
                                 </tr>

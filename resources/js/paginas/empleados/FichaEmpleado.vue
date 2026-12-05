@@ -330,11 +330,11 @@ onMounted(cargar)
                                 </dl>
 
                                 <div class="relative -mx-5 overflow-x-auto px-5">
-                                    <table class="w-full min-w-[480px] text-sm">
+                                    <table class="w-full text-sm md:min-w-[480px]">
                                         <thead>
                                             <tr class="border-b border-slate-200 text-left text-slate-500">
                                                 <th class="pb-2 pr-3 font-medium">Fecha</th>
-                                                <th class="pb-2 pr-3 font-medium">Ruta</th>
+                                                <th class="hidden pb-2 pr-3 font-medium md:table-cell">Ruta</th>
                                                 <th class="pb-2 pr-3 text-right font-medium">Entregó</th>
                                                 <th class="pb-2 text-right font-medium">Faltó</th>
                                             </tr>
@@ -342,9 +342,17 @@ onMounted(cargar)
                                         <tbody class="divide-y divide-slate-100">
                                             <tr v-for="jornada in jornadas" :key="jornada.id">
                                                 <td class="py-2.5 pr-3 whitespace-nowrap text-slate-600">
-                                                    {{ new Date(`${jornada.fecha.slice(0, 10)}T12:00`).toLocaleDateString('es-GT') }}
+                                                    <RouterLink
+                                                        :to="`/rutas/jornada/${jornada.id}`"
+                                                        class="hover:text-marca-700"
+                                                    >
+                                                        {{ new Date(`${jornada.fecha.slice(0, 10)}T12:00`).toLocaleDateString('es-GT') }}
+                                                    </RouterLink>
+                                                    <span class="block text-xs text-slate-500 md:hidden">
+                                                        {{ jornada.ruta.nombre }}
+                                                    </span>
                                                 </td>
-                                                <td class="py-2.5 pr-3">
+                                                <td class="hidden py-2.5 pr-3 md:table-cell">
                                                     <RouterLink
                                                         :to="`/rutas/jornada/${jornada.id}`"
                                                         class="font-medium text-agua-950 hover:text-marca-700"
@@ -352,7 +360,7 @@ onMounted(cargar)
                                                         {{ jornada.ruta.nombre }}
                                                     </RouterLink>
                                                 </td>
-                                                <td class="cifras py-2.5 pr-3 text-right text-slate-700">
+                                                <td class="cifras py-2.5 pr-3 text-right whitespace-nowrap text-slate-700">
                                                     {{ quetzales(jornada.dinero.entregado) }}
                                                 </td>
                                                 <td class="cifras py-2.5 text-right">

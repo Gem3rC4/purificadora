@@ -649,10 +649,10 @@ onMounted(cargar)
                         </p>
 
                         <div v-else class="relative -mx-5 overflow-x-auto px-5">
-                            <table class="w-full min-w-[560px] text-sm">
+                            <table class="w-full text-sm md:min-w-[560px]">
                                 <thead>
                                     <tr class="border-b border-slate-200 text-left text-slate-500">
-                                        <th class="pb-3 pr-3 font-medium">Fecha</th>
+                                        <th class="hidden pb-3 pr-3 font-medium md:table-cell">Fecha</th>
                                         <th class="pb-3 pr-3 font-medium">Concepto</th>
                                         <th class="pb-3 pr-3 text-right font-medium">Monto</th>
                                         <th class="pb-3 text-right font-medium">Saldo</th>
@@ -660,22 +660,27 @@ onMounted(cargar)
                                 </thead>
                                 <tbody class="divide-y divide-slate-100">
                                     <tr v-for="movimiento in cuenta.movimientos" :key="movimiento.id">
-                                        <td class="py-3 pr-3 whitespace-nowrap text-slate-600">
+                                        <td class="hidden py-3 pr-3 whitespace-nowrap text-slate-600 md:table-cell">
                                             {{ new Date(movimiento.fecha_hora).toLocaleDateString('es-GT') }}
                                         </td>
                                         <td class="py-3 pr-3">
                                             <p class="font-medium" :class="TIPOS_DE_MOVIMIENTO[movimiento.tipo].clase">
                                                 {{ TIPOS_DE_MOVIMIENTO[movimiento.tipo].texto }}
                                             </p>
-                                            <p class="text-xs text-slate-500">{{ movimiento.concepto }}</p>
+                                            <p class="text-xs text-slate-500">
+                                                <span class="md:hidden">
+                                                    {{ new Date(movimiento.fecha_hora).toLocaleDateString('es-GT') }} ·
+                                                </span>
+                                                {{ movimiento.concepto }}
+                                            </p>
                                             <p v-if="movimiento.vencido" class="text-xs font-medium text-red-600">
                                                 Vencido hace {{ plural(movimiento.dias_de_atraso, 'día') }}
                                             </p>
                                         </td>
-                                        <td class="cifras py-3 pr-3 text-right font-medium text-agua-950">
+                                        <td class="cifras py-3 pr-3 text-right font-medium whitespace-nowrap text-agua-950">
                                             {{ movimiento.tipo === 'cargo' ? '+' : '−' }}{{ quetzales(movimiento.monto) }}
                                         </td>
-                                        <td class="cifras py-3 text-right text-slate-600">
+                                        <td class="cifras py-3 text-right whitespace-nowrap text-slate-600">
                                             {{ quetzales(movimiento.saldo_nuevo) }}
                                         </td>
                                     </tr>
@@ -701,10 +706,10 @@ onMounted(cargar)
                         </p>
 
                         <div v-else class="relative -mx-5 overflow-x-auto px-5">
-                            <table class="w-full min-w-[520px] text-sm">
+                            <table class="w-full text-sm md:min-w-[520px]">
                                 <thead>
                                     <tr class="border-b border-slate-200 text-left text-slate-500">
-                                        <th class="pb-3 pr-3 font-medium">Fecha</th>
+                                        <th class="hidden pb-3 pr-3 font-medium md:table-cell">Fecha</th>
                                         <th class="pb-3 pr-3 font-medium">Qué pasó</th>
                                         <th class="pb-3 pr-3 text-right font-medium">Cantidad</th>
                                         <th class="pb-3 text-right font-medium">Le quedaron</th>
@@ -712,7 +717,7 @@ onMounted(cargar)
                                 </thead>
                                 <tbody class="divide-y divide-slate-100">
                                     <tr v-for="envase in garrafones" :key="envase.id">
-                                        <td class="py-3 pr-3 whitespace-nowrap text-slate-600">
+                                        <td class="hidden py-3 pr-3 whitespace-nowrap text-slate-600 md:table-cell">
                                             {{ new Date(envase.fecha_hora).toLocaleDateString('es-GT') }}
                                         </td>
                                         <td class="py-3 pr-3">
@@ -720,6 +725,9 @@ onMounted(cargar)
                                                 {{ TIPOS_DE_GARRAFON[envase.tipo]?.texto ?? envase.tipo }}
                                             </p>
                                             <p class="text-xs text-slate-500">
+                                                <span class="md:hidden">
+                                                    {{ new Date(envase.fecha_hora).toLocaleDateString('es-GT') }} ·
+                                                </span>
                                                 {{ envase.concepto }}
                                                 <span v-if="Number(envase.monto_cobrado) > 0" class="text-amber-700">
                                                     · se le cobraron {{ quetzales(envase.monto_cobrado) }}

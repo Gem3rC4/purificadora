@@ -342,32 +342,44 @@ function resumenDeCaja(ruta) {
                     </p>
 
                     <div v-else class="relative -mx-5 overflow-x-auto px-5">
-                        <table class="w-full min-w-[640px] text-sm">
+                        <table class="w-full text-sm md:min-w-[640px]">
                             <thead>
                                 <tr class="border-b border-slate-200 text-left text-slate-500">
                                     <th class="pb-3 pr-3 font-medium">Ruta</th>
-                                    <th class="pb-3 pr-3 font-medium">Repartidor</th>
-                                    <th class="pb-3 pr-3 text-right font-medium">Cargados</th>
-                                    <th class="pb-3 pr-3 text-right font-medium">Vendidos</th>
+                                    <th class="hidden pb-3 pr-3 font-medium md:table-cell">Repartidor</th>
+                                    <th class="hidden pb-3 pr-3 text-right font-medium md:table-cell">Cargados</th>
+                                    <th class="hidden pb-3 pr-3 text-right font-medium md:table-cell">Vendidos</th>
                                     <th class="pb-3 pr-3 text-right font-medium">Debe entregar</th>
-                                    <th class="pb-3 pr-3 text-right font-medium">Entregó</th>
+                                    <th class="hidden pb-3 pr-3 text-right font-medium md:table-cell">Entregó</th>
                                     <th class="pb-3 font-medium">Estado</th>
                                 </tr>
                             </thead>
                             <tbody class="divide-y divide-slate-100">
                                 <tr v-for="ruta in datos.rutas_de_hoy" :key="ruta.id" class="align-middle">
-                                    <td class="py-3 pr-3 font-semibold text-agua-950">{{ ruta.ruta.nombre }}</td>
-                                    <td class="py-3 pr-3 text-slate-700">{{ ruta.repartidor.nombre }}</td>
-                                    <td class="cifras py-3 pr-3 text-right text-slate-700">
+                                    <td class="py-3 pr-3 font-semibold text-agua-950">
+                                        {{ ruta.ruta.nombre }}
+                                        <span class="block text-xs font-normal text-slate-500 md:hidden">
+                                            {{ ruta.repartidor.nombre }} ·
+                                            {{ ruta.garrafones.vendidos_contado + ruta.garrafones.vendidos_credito }}
+                                            de {{ ruta.garrafones.cargados }} garrafones
+                                        </span>
+                                    </td>
+                                    <td class="hidden py-3 pr-3 text-slate-700 md:table-cell">{{ ruta.repartidor.nombre }}</td>
+                                    <td class="cifras hidden py-3 pr-3 text-right text-slate-700 md:table-cell">
                                         {{ ruta.garrafones.cargados }}
                                     </td>
-                                    <td class="cifras py-3 pr-3 text-right text-slate-700">
+                                    <td class="cifras hidden py-3 pr-3 text-right text-slate-700 md:table-cell">
                                         {{ ruta.garrafones.vendidos_contado + ruta.garrafones.vendidos_credito }}
                                     </td>
-                                    <td class="cifras py-3 pr-3 text-right text-slate-700">
+                                    <td class="cifras py-3 pr-3 text-right whitespace-nowrap text-slate-700">
                                         {{ quetzales(ruta.dinero.debe_entregar) }}
+                                        <span class="block text-xs text-slate-500 md:hidden">
+                                            entregó {{ Number(ruta.dinero.entregado) > 0
+                                                ? quetzales(ruta.dinero.entregado)
+                                                : '—' }}
+                                        </span>
                                     </td>
-                                    <td class="cifras py-3 pr-3 text-right text-slate-700">
+                                    <td class="cifras hidden py-3 pr-3 text-right whitespace-nowrap text-slate-700 md:table-cell">
                                         {{ Number(ruta.dinero.entregado) > 0 ? quetzales(ruta.dinero.entregado) : '—' }}
                                     </td>
                                     <td class="py-3">

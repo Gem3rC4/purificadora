@@ -146,12 +146,12 @@ onMounted(cargar)
                 </p>
 
                 <div class="relative -mx-5 overflow-x-auto px-5">
-                    <table class="w-full min-w-[720px] text-sm">
+                    <table class="w-full text-sm md:min-w-[720px]">
                         <thead>
                             <tr class="border-b border-slate-200 text-left text-slate-500">
                                 <th class="pb-3 pr-3 font-medium">Cliente</th>
-                                <th class="pb-3 pr-3 font-medium">Ruta</th>
-                                <th class="pb-3 pr-3 font-medium">Días</th>
+                                <th class="hidden pb-3 pr-3 font-medium md:table-cell">Ruta</th>
+                                <th class="hidden pb-3 pr-3 font-medium md:table-cell">Días</th>
                                 <th class="pb-3 pr-3 font-medium">Qué se le deja</th>
                                 <th class="pb-3 font-medium"><span class="sr-only">Acciones</span></th>
                             </tr>
@@ -168,9 +168,18 @@ onMounted(cargar)
                                     <p v-if="!rutina.activo" class="text-xs font-medium text-amber-700">
                                         Apagada
                                     </p>
+                                    <p class="text-xs text-slate-500 md:hidden">
+                                        {{ DIAS.filter((d) => rutina.dias.includes(d.numero))
+                                            .map((d) => d.corto).join(', ') || 'Ningún día' }}
+                                        <template v-if="rutina.cliente?.ruta"> · {{ rutina.cliente.ruta }}</template>
+                                    </p>
                                 </td>
-                                <td class="py-3 pr-3 text-slate-700">{{ rutina.cliente?.ruta ?? '—' }}</td>
-                                <td class="py-3 pr-3">
+                                <td class="hidden py-3 pr-3 text-slate-700 md:table-cell">{{ rutina.cliente?.ruta ?? '—' }}</td>
+                                <!--
+                                    Las siete casillas de los días no caben en un
+                                    celular: ahí se dicen en letras los que sí van.
+                                -->
+                                <td class="hidden py-3 pr-3 md:table-cell">
                                     <span class="flex flex-wrap gap-1">
                                         <span
                                             v-for="opcion in DIAS"

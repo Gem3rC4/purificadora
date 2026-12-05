@@ -90,11 +90,11 @@ onMounted(cargar)
                             se sale del recorte y estira la página entera.
                         -->
                         <div class="relative overflow-x-auto rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70">
-                            <table class="w-full min-w-[620px] text-left text-sm">
+                            <table class="w-full text-left text-sm md:min-w-[620px]">
                                 <thead class="bg-slate-50 text-xs tracking-wide text-slate-500 uppercase">
                                     <tr>
                                         <th class="px-4 py-3 font-semibold">Producto</th>
-                                        <th class="px-4 py-3 font-semibold">Tipo</th>
+                                        <th class="hidden px-4 py-3 font-semibold md:table-cell">Tipo</th>
                                         <th class="px-4 py-3 text-right font-semibold">Precio</th>
                                         <th class="px-4 py-3 text-right font-semibold">En bodega</th>
                                         <th class="px-4 py-3"><span class="sr-only">Editar</span></th>
@@ -108,12 +108,16 @@ onMounted(cargar)
                                                 <span v-if="!producto.activo" class="text-xs font-normal">· desactivado</span>
                                             </p>
                                             <p v-if="producto.codigo" class="text-xs text-slate-500">{{ producto.codigo }}</p>
+                                            <p class="text-xs text-slate-500 md:hidden">
+                                                {{ ETIQUETAS_TIPO[producto.tipo] ?? producto.tipo }}
+                                                <span v-if="producto.retornable">· retornable</span>
+                                            </p>
                                         </td>
-                                        <td class="px-4 py-3 text-slate-600">
+                                        <td class="hidden px-4 py-3 text-slate-600 md:table-cell">
                                             {{ ETIQUETAS_TIPO[producto.tipo] ?? producto.tipo }}
                                             <span v-if="producto.retornable" class="text-xs text-slate-400">· retornable</span>
                                         </td>
-                                        <td class="px-4 py-3 text-right font-semibold text-agua-950">
+                                        <td class="px-4 py-3 text-right font-semibold whitespace-nowrap text-agua-950">
                                             {{ quetzales(producto.precio_base) }}
                                         </td>
                                         <td class="px-4 py-3 text-right">

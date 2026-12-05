@@ -295,26 +295,31 @@ onMounted(async () => {
 
                         <!-- Líneas -->
                         <div v-if="lineas.length" class="mt-5 -mx-5 overflow-x-auto px-5">
-                            <table class="w-full min-w-[520px] text-sm">
+                            <table class="w-full text-sm md:min-w-[520px]">
                                 <thead>
                                     <tr class="border-b border-slate-200 text-left text-slate-500">
                                         <th class="pb-2 pr-3 font-medium">Producto</th>
                                         <th class="pb-2 pr-3 font-medium">Cantidad</th>
                                         <th class="pb-2 pr-3 font-medium">Precio</th>
-                                        <th class="pb-2 pr-3 text-right font-medium">Importe</th>
+                                        <th class="hidden pb-2 pr-3 text-right font-medium md:table-cell">Importe</th>
                                         <th class="pb-2"><span class="sr-only">Quitar</span></th>
                                     </tr>
                                 </thead>
                                 <tbody class="divide-y divide-slate-100">
                                     <tr v-for="(linea, indice) in lineas" :key="linea.producto_id">
-                                        <td class="py-2.5 pr-3 font-medium text-agua-950">{{ linea.nombre }}</td>
+                                        <td class="py-2.5 pr-3 align-top font-medium text-agua-950">
+                                            {{ linea.nombre }}
+                                            <span class="cifras block text-xs font-semibold text-slate-500 md:hidden">
+                                                {{ quetzales(linea.precio * linea.cantidad) }}
+                                            </span>
+                                        </td>
                                         <td class="py-2.5 pr-3">
                                             <input
                                                 v-model.number="linea.cantidad"
                                                 type="number"
                                                 min="1"
                                                 :aria-label="`Cantidad de ${linea.nombre}`"
-                                                class="w-20 rounded-lg border px-2 py-1.5 text-right focus:ring-2 focus:ring-marca-200 focus:outline-none"
+                                                class="w-14 rounded-lg border px-2 py-1.5 text-right focus:ring-2 focus:ring-marca-200 focus:outline-none md:w-20"
                                                 :class="Number(linea.cantidad) > 0
                                                     ? 'border-slate-300 focus:border-marca-500'
                                                     : 'border-amber-400'"
@@ -328,7 +333,7 @@ onMounted(async () => {
                                                 min="0"
                                                 step="0.01"
                                                 :aria-label="`Precio de ${linea.nombre}`"
-                                                class="w-24 rounded-lg border border-slate-300 px-2 py-1.5 text-right focus:border-marca-500 focus:ring-2 focus:ring-marca-200 focus:outline-none"
+                                                class="w-16 rounded-lg border border-slate-300 px-2 py-1.5 text-right focus:border-marca-500 focus:ring-2 focus:ring-marca-200 focus:outline-none md:w-24"
                                                 @input="linea.precioTocado = true"
                                             >
                                             <span
@@ -338,7 +343,7 @@ onMounted(async () => {
                                                 lista {{ quetzales(linea.precioLista) }}
                                             </span>
                                         </td>
-                                        <td class="cifras py-2.5 pr-3 text-right font-semibold text-agua-950">
+                                        <td class="cifras hidden py-2.5 pr-3 text-right font-semibold whitespace-nowrap text-agua-950 md:table-cell">
                                             {{ quetzales(linea.precio * linea.cantidad) }}
                                         </td>
                                         <td class="py-2.5 text-right">

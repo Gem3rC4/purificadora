@@ -871,29 +871,33 @@ onMounted(cargar)
                     </p>
 
                     <div v-else class="relative -mx-5 overflow-x-auto px-5">
-                        <table class="w-full min-w-[640px] text-sm">
+                        <table class="w-full text-sm md:min-w-[640px]">
                             <thead>
                                 <tr class="border-b border-slate-200 text-left text-slate-500">
-                                    <th class="pb-3 pr-3 font-medium">Hora</th>
+                                    <th class="hidden pb-3 pr-3 font-medium md:table-cell">Hora</th>
                                     <th class="pb-3 pr-3 font-medium">Cliente</th>
                                     <th class="pb-3 pr-3 text-right font-medium">Entregados</th>
-                                    <th class="pb-3 pr-3 text-right font-medium">Vacíos</th>
-                                    <th class="pb-3 pr-3 font-medium">Pago</th>
+                                    <th class="hidden pb-3 pr-3 text-right font-medium md:table-cell">Vacíos</th>
+                                    <th class="hidden pb-3 pr-3 font-medium md:table-cell">Pago</th>
                                     <th class="pb-3 text-right font-medium">Monto</th>
                                 </tr>
                             </thead>
                             <tbody class="divide-y divide-slate-100">
                                 <tr v-for="venta in jornada.ventas" :key="venta.id">
-                                    <td class="py-3 pr-3 text-slate-600">{{ horaCorta(venta.fecha_hora) }}</td>
+                                    <td class="hidden py-3 pr-3 text-slate-600 md:table-cell">{{ horaCorta(venta.fecha_hora) }}</td>
                                     <td class="py-3 pr-3 font-medium text-agua-950">
                                         {{ venta.cliente?.nombre ?? 'Venta suelta' }}
+                                        <span class="block text-xs font-normal text-slate-500 capitalize md:hidden">
+                                            {{ horaCorta(venta.fecha_hora) }} · {{ venta.forma_pago }}
+                                            · {{ venta.envases_recibidos }} vacíos
+                                        </span>
                                     </td>
                                     <td class="cifras py-3 pr-3 text-right">
                                         {{ numero(venta.items.reduce((suma, i) => suma + i.cantidad, 0)) }}
                                     </td>
-                                    <td class="cifras py-3 pr-3 text-right">{{ venta.envases_recibidos }}</td>
-                                    <td class="py-3 pr-3 capitalize">{{ venta.forma_pago }}</td>
-                                    <td class="cifras py-3 text-right font-semibold text-agua-950">
+                                    <td class="cifras hidden py-3 pr-3 text-right md:table-cell">{{ venta.envases_recibidos }}</td>
+                                    <td class="hidden py-3 pr-3 capitalize md:table-cell">{{ venta.forma_pago }}</td>
+                                    <td class="cifras py-3 text-right font-semibold whitespace-nowrap text-agua-950">
                                         {{ quetzales(venta.total) }}
                                     </td>
                                 </tr>

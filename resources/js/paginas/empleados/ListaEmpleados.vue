@@ -111,15 +111,15 @@ onMounted(cargar)
                 @reintentar="cargar"
             >
                 <div class="relative -mx-5 overflow-x-auto px-5">
-                    <table class="w-full min-w-[680px] text-sm">
+                    <table class="w-full text-sm md:min-w-[680px]">
                         <thead>
                             <tr class="border-b border-slate-200 text-left text-slate-500">
                                 <th class="pb-3 pr-3 font-medium">Nombre</th>
-                                <th class="pb-3 pr-3 font-medium">Puesto</th>
-                                <th class="pb-3 pr-3 font-medium">Teléfono</th>
-                                <th v-if="sesion.esAdmin" class="pb-3 pr-3 text-right font-medium">Sueldo</th>
-                                <th v-if="sesion.esAdmin" class="pb-3 pr-3 text-right font-medium">Comisión</th>
-                                <th class="pb-3 pr-3 text-right font-medium">Por descontar</th>
+                                <th class="hidden pb-3 pr-3 font-medium md:table-cell">Puesto</th>
+                                <th class="hidden pb-3 pr-3 font-medium md:table-cell">Teléfono</th>
+                                <th v-if="sesion.esAdmin" class="hidden pb-3 pr-3 text-right font-medium md:table-cell">Sueldo</th>
+                                <th v-if="sesion.esAdmin" class="hidden pb-3 pr-3 text-right font-medium md:table-cell">Comisión</th>
+                                <th class="pb-3 pr-3 text-right font-medium">Debe</th>
                                 <th class="pb-3 font-medium"><span class="sr-only">Ver</span></th>
                             </tr>
                         </thead>
@@ -135,21 +135,30 @@ onMounted(cargar)
                                     <span v-if="!empleado.activo" class="block text-xs font-medium text-amber-700">
                                         Dado de baja
                                     </span>
+                                    <span class="block text-xs text-slate-500 md:hidden">
+                                        {{ PUESTOS[empleado.puesto] ?? empleado.puesto }}
+                                        <template v-if="empleado.telefono">
+                                            ·
+                                            <a :href="`tel:${empleado.telefono}`" class="text-marca-600">
+                                                {{ empleado.telefono }}
+                                            </a>
+                                        </template>
+                                    </span>
                                 </td>
-                                <td class="py-3 pr-3 text-slate-700">{{ PUESTOS[empleado.puesto] ?? empleado.puesto }}</td>
-                                <td class="py-3 pr-3 text-slate-700">
+                                <td class="hidden py-3 pr-3 text-slate-700 md:table-cell">{{ PUESTOS[empleado.puesto] ?? empleado.puesto }}</td>
+                                <td class="hidden py-3 pr-3 text-slate-700 md:table-cell">
                                     <a v-if="empleado.telefono" :href="`tel:${empleado.telefono}`" class="hover:text-marca-700">
                                         {{ empleado.telefono }}
                                     </a>
                                     <span v-else>—</span>
                                 </td>
-                                <td v-if="sesion.esAdmin" class="cifras py-3 pr-3 text-right text-slate-700">
+                                <td v-if="sesion.esAdmin" class="cifras hidden py-3 pr-3 text-right whitespace-nowrap text-slate-700 md:table-cell">
                                     {{ quetzales(empleado.salario_base) }}
                                 </td>
-                                <td v-if="sesion.esAdmin" class="cifras py-3 pr-3 text-right text-slate-700">
+                                <td v-if="sesion.esAdmin" class="cifras hidden py-3 pr-3 text-right whitespace-nowrap text-slate-700 md:table-cell">
                                     {{ quetzales(empleado.comision_por_garrafon) }}
                                 </td>
-                                <td class="cifras py-3 pr-3 text-right">
+                                <td class="cifras py-3 pr-3 text-right whitespace-nowrap">
                                     <span :class="Number(empleado.descuentos_pendientes) > 0 ? 'font-semibold text-amber-700' : 'text-slate-400'">
                                         {{ Number(empleado.descuentos_pendientes) > 0
                                             ? quetzales(empleado.descuentos_pendientes)

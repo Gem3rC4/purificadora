@@ -333,18 +333,24 @@ onMounted(cargar)
 
                 <section class="relative overflow-x-auto rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70">
                     <!-- En el celular las cuatro columnas no caben de otro modo. -->
-                    <table class="w-full min-w-[480px] text-left text-sm">
+                    <table class="w-full text-left text-sm md:min-w-[480px]">
                         <thead class="bg-slate-50 text-xs tracking-wide text-slate-500 uppercase">
                             <tr>
                                 <th class="px-4 py-3 font-semibold">Producto</th>
                                 <th class="px-4 py-3 text-right font-semibold">En bodega</th>
-                                <th class="px-4 py-3 text-right font-semibold">Avisar bajo</th>
+                                <th class="hidden px-4 py-3 text-right font-semibold md:table-cell">Avisar bajo</th>
                                 <th class="px-4 py-3"><span class="sr-only">Registrar</span></th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-slate-100">
                             <tr v-for="producto in productos" :key="producto.id" class="hover:bg-slate-50/70">
-                                <td class="px-4 py-3 font-medium text-agua-950">{{ producto.nombre }}</td>
+                                <td class="px-4 py-3 font-medium text-agua-950">
+                                    {{ producto.nombre }}
+                                    <span
+                                        v-if="Number(producto.existencia_minima) > 0"
+                                        class="block text-xs font-normal text-slate-500 md:hidden"
+                                    >avisar bajo {{ numero(producto.existencia_minima) }}</span>
+                                </td>
                                 <td class="px-4 py-3 text-right">
                                     <span
                                         class="cifras text-lg font-bold"
@@ -355,7 +361,7 @@ onMounted(cargar)
                                         {{ numero(producto.existencia) }}
                                     </span>
                                 </td>
-                                <td class="px-4 py-3 text-right text-slate-500">
+                                <td class="hidden px-4 py-3 text-right text-slate-500 md:table-cell">
                                     {{ Number(producto.existencia_minima) > 0 ? numero(producto.existencia_minima) : '—' }}
                                 </td>
                                 <td class="px-4 py-3 text-right">

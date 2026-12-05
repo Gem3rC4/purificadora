@@ -385,7 +385,7 @@ onMounted(() => {
                                 </tr>
                                 <tr class="border-t-2 border-agua-950">
                                     <td class="py-2 font-bold text-agua-950" colspan="2">Total gastado</td>
-                                    <td class="cifras py-2 text-right font-bold text-agua-950">{{ quetzales(corte.gastos.total) }}</td>
+                                    <td class="cifras py-2 text-right font-bold whitespace-nowrap text-agua-950">{{ quetzales(corte.gastos.total) }}</td>
                                 </tr>
                             </tbody>
                         </table>
@@ -401,39 +401,45 @@ onMounted(() => {
                         Al imprimir no hace falta, que ahí sobra el ancho.
                     -->
                     <div v-else class="-mx-1 overflow-x-auto px-1 print:overflow-visible">
-                    <table class="w-full min-w-[620px] text-sm print:min-w-0">
+                    <table class="w-full text-sm md:min-w-[620px] print:min-w-0">
                         <thead>
                             <tr class="border-b border-slate-200 text-left text-xs text-slate-500 uppercase">
-                                <th class="pb-2 pr-4 font-semibold">Fecha</th>
+                                <th class="hidden pb-2 pr-4 font-semibold md:table-cell print:table-cell">Fecha</th>
                                 <th class="pb-2 pr-4 font-semibold">Descripción</th>
-                                <th class="pb-2 pr-4 font-semibold">Categoría</th>
-                                <th class="pb-2 pr-4 font-semibold">Comprobante</th>
+                                <th class="hidden pb-2 pr-4 font-semibold md:table-cell print:table-cell">Categoría</th>
+                                <th class="hidden pb-2 pr-4 font-semibold md:table-cell print:table-cell">Comprobante</th>
                                 <th class="pb-2 text-right font-semibold">Monto</th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-slate-100">
                             <tr v-for="gasto in corte.gastos.detalle" :key="gasto.id">
-                                <td class="py-1.5 pr-4 align-top whitespace-nowrap text-slate-600">
+                                <td class="hidden py-1.5 pr-4 align-top whitespace-nowrap text-slate-600 md:table-cell print:table-cell">
                                     {{ new Date(`${gasto.fecha.slice(0, 10)}T12:00`).toLocaleDateString('es-GT') }}
                                 </td>
                                 <td class="py-1.5 pr-4 align-top text-agua-900">
                                     {{ gasto.descripcion }}
                                     <span v-if="gasto.proveedor" class="text-slate-500">· {{ gasto.proveedor.nombre }}</span>
+                                    <span class="block text-xs text-slate-500 md:hidden print:hidden">
+                                        {{ new Date(`${gasto.fecha.slice(0, 10)}T12:00`).toLocaleDateString('es-GT') }}
+                                        · {{ gasto.categoria?.nombre ?? 'Sin categoría' }}
+                                        <span v-if="!gasto.con_comprobante" class="text-amber-700">· sin comprobante</span>
+                                    </span>
                                 </td>
-                                <td class="py-1.5 pr-4 align-top text-slate-600">{{ gasto.categoria?.nombre ?? 'Sin categoría' }}</td>
-                                <td class="py-1.5 pr-4 align-top text-slate-600">
+                                <td class="hidden py-1.5 pr-4 align-top text-slate-600 md:table-cell print:table-cell">{{ gasto.categoria?.nombre ?? 'Sin categoría' }}</td>
+                                <td class="hidden py-1.5 pr-4 align-top text-slate-600 md:table-cell print:table-cell">
                                     <template v-if="gasto.con_comprobante">
                                         {{ gasto.numero_comprobante || 'Sí' }}
                                     </template>
                                     <span v-else class="text-amber-700">Sin comprobante</span>
                                 </td>
-                                <td class="cifras py-1.5 align-top text-right font-medium text-agua-950">{{ quetzales(gasto.monto) }}</td>
+                                <td class="cifras py-1.5 align-top text-right font-medium whitespace-nowrap text-agua-950">{{ quetzales(gasto.monto) }}</td>
                             </tr>
                         </tbody>
                         <tfoot>
                             <tr class="border-t-2 border-agua-950">
-                                <td class="py-2 pr-4 font-bold text-agua-950" colspan="4">Total gastado</td>
-                                <td class="cifras py-2 text-right font-bold text-agua-950">{{ quetzales(corte.gastos.total) }}</td>
+                                <td class="py-2 pr-4 font-bold text-agua-950 md:hidden print:hidden">Total gastado</td>
+                                <td class="hidden py-2 pr-4 font-bold text-agua-950 md:table-cell print:table-cell" colspan="4">Total gastado</td>
+                                <td class="cifras py-2 text-right font-bold whitespace-nowrap text-agua-950">{{ quetzales(corte.gastos.total) }}</td>
                             </tr>
                         </tfoot>
                     </table>
