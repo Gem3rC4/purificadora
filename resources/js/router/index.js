@@ -37,6 +37,7 @@ const MiCuenta = () => import('../paginas/MiCuenta.vue')
 const CajaDePlanta = () => import('../paginas/caja/CajaDePlanta.vue')
 const Planilla = () => import('../paginas/empleados/Planilla.vue')
 const Asistencia = () => import('../paginas/empleados/Asistencia.vue')
+const Asuetos = () => import('../paginas/empleados/Asuetos.vue')
 const Bitacora = () => import('../paginas/configuracion/Bitacora.vue')
 const Configuracion = () => import('../paginas/configuracion/Configuracion.vue')
 const MiEmpresa = () => import('../paginas/configuracion/MiEmpresa.vue')
@@ -216,6 +217,12 @@ const router = createRouter({
             path: '/empleados/asistencia',
             name: 'asistencia',
             component: Asistencia,
+            meta: { soloAdmin: true },
+        },
+        {
+            path: '/empleados/asuetos',
+            name: 'asuetos',
+            component: Asuetos,
             meta: { soloAdmin: true },
         },
         {

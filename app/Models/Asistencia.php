@@ -23,12 +23,23 @@ class Asistencia extends Model
     /** Suspendido por el IGSS: lo paga el seguro, no la purificadora. */
     public const SUSPENSION = 'suspension';
 
+    /**
+     * Vino a trabajar un día de asueto.
+     *
+     * Solo se puede marcar en una fecha que esté en el calendario de
+     * asuetos. El día se le paga igual que cualquier otro —el sueldo
+     * del mes ya lo trae— y aparte se le agrega el recargo que tenga
+     * ese asueto.
+     */
+    public const ASUETO_TRABAJADO = 'asueto_trabajado';
+
     public const ESTADOS = [
         self::PRESENTE,
         self::FALTA,
         self::PERMISO,
         self::VACACIONES,
         self::SUSPENSION,
+        self::ASUETO_TRABAJADO,
     ];
 
     /**
@@ -44,6 +55,7 @@ class Asistencia extends Model
         self::PERMISO => false,
         self::VACACIONES => true,
         self::SUSPENSION => false,
+        self::ASUETO_TRABAJADO => true,
     ];
 
     public const COMO_SE_DICE = [
@@ -52,6 +64,7 @@ class Asistencia extends Model
         self::PERMISO => 'Permiso',
         self::VACACIONES => 'Vacaciones',
         self::SUSPENSION => 'Suspensión del IGSS',
+        self::ASUETO_TRABAJADO => 'Trabajó el asueto',
     ];
 
     protected $table = 'asistencias';

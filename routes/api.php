@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\V1\AsistenciaController;
+use App\Http\Controllers\Api\V1\AsuetoController;
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\BitacoraController;
 use App\Http\Controllers\Api\V1\CategoriaGastoController;
@@ -14,6 +15,7 @@ use App\Http\Controllers\Api\V1\EmpresaController;
 use App\Http\Controllers\Api\V1\ExportacionController;
 use App\Http\Controllers\Api\V1\GarrafonController;
 use App\Http\Controllers\Api\V1\GastoController;
+use App\Http\Controllers\Api\V1\HoraExtraController;
 use App\Http\Controllers\Api\V1\HorarioEmpleadoController;
 use App\Http\Controllers\Api\V1\InicioController;
 use App\Http\Controllers\Api\V1\InventarioController;
@@ -287,6 +289,25 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
                 ->name('asistencias.store');
             Route::delete('asistencias/{asistencia}', [AsistenciaController::class, 'destroy'])
                 ->name('asistencias.destroy');
+
+            /*
+             * El calendario de asuetos y las horas extra: los dos días
+             * que se pagan distinto. El domingo no está aquí porque en
+             * la purificadora se descansa entre semana y el domingo es
+             * un día corriente.
+             */
+            Route::get('asuetos', [AsuetoController::class, 'index'])->name('asuetos.index');
+            Route::post('asuetos', [AsuetoController::class, 'store'])->name('asuetos.store');
+            Route::post('asuetos/de-guatemala', [AsuetoController::class, 'deGuatemala'])
+                ->name('asuetos.de-guatemala');
+            Route::put('asuetos/{asueto}', [AsuetoController::class, 'update'])->name('asuetos.update');
+            Route::delete('asuetos/{asueto}', [AsuetoController::class, 'destroy'])
+                ->name('asuetos.destroy');
+
+            Route::get('horas-extra', [HoraExtraController::class, 'index'])->name('horas-extra.index');
+            Route::post('horas-extra', [HoraExtraController::class, 'store'])->name('horas-extra.store');
+            Route::delete('horas-extra/{horaExtra}', [HoraExtraController::class, 'destroy'])
+                ->name('horas-extra.destroy');
 
             Route::get('empleados/{empleado}/horario', [HorarioEmpleadoController::class, 'show'])
                 ->name('empleados.horario.show');

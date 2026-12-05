@@ -27,13 +27,15 @@ class ContarDiasDeSueldo
 
     /**
      * @param  Collection<int, Asistencia>|null  $asistencias  las del empleado en el periodo, si ya se trajeron
-     * @return array{dias: int, no_pagados: int, dias_de_trabajo: int, dias_pagados: int}
+     * @param  list<string>  $asuetos  las fechas de asueto del periodo (Y-m-d)
+     * @return array{dias: int, no_pagados: int, dias_de_trabajo: int, dias_de_asueto: int, dias_pagados: int}
      */
     public function __invoke(
         Empleado $empleado,
         Carbon $desde,
         Carbon $hasta,
         ?Collection $asistencias = null,
+        array $asuetos = [],
     ): array {
         $desde = $desde->copy()->startOfDay();
         $hasta = $hasta->copy()->startOfDay();
@@ -48,11 +50,25 @@ class ContarDiasDeSueldo
         }
 
         if ($desde->greaterThan($hasta)) {
-            return ['dias' => 0, 'no_pagados' => 0, 'dias_de_trabajo' => 0, 'dias_pagados' => 0];
+            return [
+                'dias' => 0,
+                'no_pagados' => 0,
+                'dias_de_trabajo' => 0,
+                'dias_de_asueto' => 0,
+                'dias_pagados' => 0,
+            ];
         }
 
         $dias = $this->diasDelPeriodo($desde, $hasta);
         $diasDeTrabajo = $this->diasDeTrabajo($empleado, $desde, $hasta);
+
+        /*
+         * El asueto que cae en un día de trabajo no se le puede contar
+         * como día que le tocaba venir: si no se descuenta, la pantalla
+         * dice «vino 25 de 26» por un día que la purificadora cerró.
+         */
+        $diasDeAsueto = $this->diasDeAsueto($empleado, $desde, $hasta, $asuetos);
+        $diasDeTrabajo = max($diasDeTrabajo - $diasDeAsueto, 0);
 
         $asistencias ??= $empleado->asistencias()
             ->whereDate('fecha', '>=', $desde)
@@ -70,8 +86,38 @@ class ContarDiasDeSueldo
             'dias' => $dias,
             'no_pagados' => $noPagados,
             'dias_de_trabajo' => $diasDeTrabajo,
+            'dias_de_asueto' => $diasDeAsueto,
             'dias_pagados' => max($dias - $noPagados, 0),
         ];
+    }
+
+    /**
+     * Cuántos asuetos del periodo le caen en día de trabajo.
+     *
+     * @param  list<string>  $asuetos
+     */
+    private function diasDeAsueto(Empleado $empleado, Carbon $desde, Carbon $hasta, array $asuetos): int
+    {
+        if ($asuetos === []) {
+            return 0;
+        }
+
+        $suyos = $empleado->diasQueTrabaja();
+        $cuantos = 0;
+
+        foreach (array_unique($asuetos) as $fecha) {
+            $dia = Carbon::parse($fecha)->startOfDay();
+
+            if (! $dia->betweenIncluded($desde, $hasta)) {
+                continue;
+            }
+
+            if (in_array($dia->dayOfWeekIso, $suyos, true)) {
+                $cuantos++;
+            }
+        }
+
+        return $cuantos;
     }
 
     /**

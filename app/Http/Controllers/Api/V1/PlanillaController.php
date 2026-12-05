@@ -5,11 +5,14 @@ namespace App\Http\Controllers\Api\V1;
 use App\Exceptions\ReglaDeNegocio;
 use App\Http\Controllers\Controller;
 use App\Models\Asistencia;
+use App\Models\Asueto;
 use App\Models\DescuentoEmpleado;
 use App\Models\Empleado;
+use App\Models\HoraExtra;
 use App\Models\JornadaRuta;
 use App\Models\VisitaRuta;
 use App\Services\Planilla\ContarDiasDeSueldo;
+use App\Services\Planilla\ContarRecargos;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -27,8 +30,11 @@ class PlanillaController extends Controller
     /** Estados en los que puede estar un descuento. */
     private const ESTADOS = ['pendiente', 'aplicado', 'perdonado'];
 
-    public function index(Request $request, ContarDiasDeSueldo $contarDias): JsonResponse
-    {
+    public function index(
+        Request $request,
+        ContarDiasDeSueldo $contarDias,
+        ContarRecargos $contarRecargos,
+    ): JsonResponse {
         [$desde, $hasta] = $this->periodo($request);
 
         $empleados = Empleado::query()
@@ -75,6 +81,27 @@ class PlanillaController extends Controller
             ->get()
             ->keyBy('repartidor_id');
 
+        /*
+         * Lo que se paga de más: el asueto que alguien vino a trabajar
+         * y las horas que se quedó. El domingo no entra: aquí se
+         * descansa entre semana y el domingo se reparte, así que es un
+         * día como cualquier otro.
+         */
+        $asuetos = Asueto::query()
+            ->where('activo', true)
+            ->whereDate('fecha', '>=', $desde)
+            ->whereDate('fecha', '<=', $hasta)
+            ->get()
+            ->keyBy(fn (Asueto $a) => $a->fecha->toDateString());
+
+        $fechasDeAsueto = $asuetos->keys()->all();
+
+        $horasExtra = HoraExtra::query()
+            ->whereDate('fecha', '>=', $desde)
+            ->whereDate('fecha', '<=', $hasta)
+            ->get()
+            ->groupBy('empleado_id');
+
         $descuentos = DescuentoEmpleado::query()
             ->with('jornada.ruta')
             ->whereDate('fecha', '>=', $desde)
@@ -89,6 +116,10 @@ class PlanillaController extends Controller
             $descuentos,
             $asistencias,
             $contarDias,
+            $contarRecargos,
+            $asuetos,
+            $fechasDeAsueto,
+            $horasExtra,
             $desde,
             $hasta,
         ) {
@@ -107,11 +138,18 @@ class PlanillaController extends Controller
              * faltado cuatro días.
              */
             $suyas = $asistencias->get($empleado->id, collect());
-            $dias = $contarDias($empleado, $desde, $hasta, $suyas);
+            $dias = $contarDias($empleado, $desde, $hasta, $suyas, $fechasDeAsueto);
 
             $salarioDiario = round((float) $empleado->salario_base / ContarDiasDeSueldo::DIAS_DEL_MES, 2);
             $sueldo = round($salarioDiario * $dias['dias_pagados'], 2);
             $descontadoPorFaltas = round($salarioDiario * $dias['no_pagados'], 2);
+
+            $recargos = $contarRecargos(
+                $salarioDiario,
+                $suyas,
+                $asuetos,
+                $horasExtra->get($empleado->id, collect()),
+            );
 
             return [
                 'empleado' => [
@@ -149,9 +187,12 @@ class PlanillaController extends Controller
                 'paradas' => (int) ($paradasPorEmpleado[$empleado->id]?->paradas ?? 0),
                 'comision_por_garrafon' => round((float) $empleado->comision_por_garrafon, 2),
                 'comision' => $comision,
+                'asuetos' => $recargos['asuetos'],
+                'horas_extra' => $recargos['horas_extra'],
+                'recargos' => $recargos['monto'],
                 'descuentos' => $porCobrar,
                 // Lo que se le entrega en la mano.
-                'a_pagar' => round($sueldo + $comision - $porCobrar, 2),
+                'a_pagar' => round($sueldo + $comision + $recargos['monto'] - $porCobrar, 2),
                 'detalle_descuentos' => $suyos->map(fn (DescuentoEmpleado $d) => [
                     'id' => $d->id,
                     'fecha' => $d->fecha,
@@ -174,6 +215,9 @@ class PlanillaController extends Controller
                 'salarios' => round((float) $filas->sum('sueldo'), 2),
                 'descontado_por_faltas' => round((float) $filas->sum('descontado_por_faltas'), 2),
                 'comisiones' => round((float) $filas->sum('comision'), 2),
+                'recargos' => round((float) $filas->sum('recargos'), 2),
+                'asuetos_trabajados' => (int) $filas->sum(fn (array $fila) => $fila['asuetos']['dias']),
+                'horas_extra' => round((float) $filas->sum(fn (array $fila) => $fila['horas_extra']['horas']), 2),
                 'descuentos' => round((float) $filas->sum('descuentos'), 2),
                 'a_pagar' => round((float) $filas->sum('a_pagar'), 2),
             ],

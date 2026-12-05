@@ -1,7 +1,7 @@
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
 import { api, erroresDeValidacion, mensajeDeError } from '../../lib/api'
-import { comoFecha, fechaLarga, hoy, numero, quetzales } from '../../lib/formato'
+import { comoFecha, fechaLarga, hoy, numero, plural, quetzales } from '../../lib/formato'
 import EncabezadoPagina from '../../componentes/EncabezadoPagina.vue'
 import Campo from '../../componentes/Campo.vue'
 import Estado from '../../componentes/Estado.vue'
@@ -170,6 +170,9 @@ async function cambiarEstado(linea, estado) {
                     <div class="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200/70">
                         <p class="text-sm text-slate-500">Comisiones</p>
                         <p class="cifras text-2xl font-bold text-agua-950">{{ quetzales(planilla.totales.comisiones) }}</p>
+                        <p v-if="planilla.totales.recargos > 0" class="mt-2 text-sm text-slate-500">
+                            Más {{ quetzales(planilla.totales.recargos) }} de asuetos y horas extra.
+                        </p>
                     </div>
                     <div class="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200/70">
                         <p class="text-sm text-slate-500">Descuentos</p>
@@ -194,6 +197,7 @@ async function cambiarEstado(linea, estado) {
                                 <th class="px-4 py-3 text-right font-semibold">Garrafones</th>
                                 <th class="px-4 py-3 text-right font-semibold">Casas</th>
                                 <th class="px-4 py-3 text-right font-semibold">Comisión</th>
+                                <th class="px-4 py-3 text-right font-semibold">Extras</th>
                                 <th class="px-4 py-3 text-right font-semibold">Descuentos</th>
                                 <th class="px-4 py-3 text-right font-semibold">A pagar</th>
                                 <th class="px-4 py-3"><span class="sr-only">Acciones</span></th>
@@ -235,18 +239,34 @@ async function cambiarEstado(linea, estado) {
                                         <span v-else class="text-slate-400">—</span>
                                     </td>
                                     <td class="cifras px-4 py-3 text-right text-slate-700">{{ quetzales(fila.comision) }}</td>
+                                    <!-- El asueto que vino a trabajar y las horas que se quedó -->
+                                    <td class="cifras px-4 py-3 text-right" :class="fila.recargos > 0 ? 'text-violet-700' : 'text-slate-400'">
+                                        <template v-if="fila.recargos > 0">
+                                            {{ quetzales(fila.recargos) }}
+                                            <p class="text-xs text-slate-500">
+                                                <template v-if="fila.asuetos.dias > 0">
+                                                    {{ plural(fila.asuetos.dias, 'asueto') }}
+                                                </template>
+                                                <template v-if="fila.asuetos.dias > 0 && fila.horas_extra.horas > 0"> · </template>
+                                                <template v-if="fila.horas_extra.horas > 0">
+                                                    {{ numero(fila.horas_extra.horas) }} h
+                                                </template>
+                                            </p>
+                                        </template>
+                                        <span v-else>—</span>
+                                    </td>
                                     <td class="cifras px-4 py-3 text-right" :class="fila.descuentos > 0 ? 'text-red-700' : 'text-slate-400'">
                                         {{ fila.descuentos > 0 ? `−${quetzales(fila.descuentos)}` : '—' }}
                                     </td>
                                     <td class="cifras px-4 py-3 text-right font-semibold text-agua-950">{{ quetzales(fila.a_pagar) }}</td>
                                     <td class="px-4 py-3 text-right whitespace-nowrap">
                                         <button
-                                            v-if="fila.detalle_descuentos.length"
+                                            v-if="fila.detalle_descuentos.length || fila.recargos > 0 || fila.dias_marcados.length"
                                             type="button"
                                             class="text-sm font-medium text-marca-600 hover:text-marca-700"
                                             @click="abierto = abierto === fila.empleado.id ? null : fila.empleado.id"
                                         >
-                                            {{ abierto === fila.empleado.id ? 'Ocultar' : 'Ver descuentos' }}
+                                            {{ abierto === fila.empleado.id ? 'Ocultar' : 'Ver detalle' }}
                                         </button>
                                         <button
                                             type="button"
@@ -258,7 +278,7 @@ async function cambiarEstado(linea, estado) {
                                     </td>
                                 </tr>
                                 <tr v-if="abierto === fila.empleado.id" class="bg-slate-50/70">
-                                    <td colspan="9" class="px-4 py-3">
+                                    <td colspan="10" class="px-4 py-3">
                                         <!-- Los días que no se trabajaron normal -->
                                         <div v-if="fila.dias_marcados.length" class="mb-3">
                                             <p class="mb-1.5 text-xs font-semibold tracking-wide text-slate-500 uppercase">
@@ -278,6 +298,42 @@ async function cambiarEstado(linea, estado) {
                                                         · {{ dia.se_paga ? 'se paga' : 'no se paga' }}
                                                     </span>
                                                     <span v-if="dia.motivo" class="text-slate-500"> · {{ dia.motivo }}</span>
+                                                </li>
+                                            </ul>
+                                        </div>
+
+                                        <!-- Lo que se le paga de más, renglón por renglón -->
+                                        <div v-if="fila.recargos > 0" class="mb-3">
+                                            <p class="mb-1.5 text-xs font-semibold tracking-wide text-slate-500 uppercase">
+                                                Asuetos y horas extra
+                                            </p>
+                                            <ul class="flex flex-wrap gap-2">
+                                                <li
+                                                    v-for="dia in fila.asuetos.detalle"
+                                                    :key="`asueto-${dia.fecha}`"
+                                                    class="rounded-lg bg-white px-3 py-1.5 text-xs ring-1 ring-slate-200/70"
+                                                >
+                                                    <span class="font-medium text-agua-950">{{ dia.nombre }}</span>
+                                                    · {{ fechaLarga(dia.fecha) }}
+                                                    · trabajado al {{ numero(dia.recargo) }}×
+                                                    <span class="font-semibold text-violet-700">
+                                                        · {{ quetzales(dia.monto) }}
+                                                    </span>
+                                                </li>
+                                                <li
+                                                    v-for="hora in fila.horas_extra.detalle"
+                                                    :key="`hora-${hora.id}`"
+                                                    class="rounded-lg bg-white px-3 py-1.5 text-xs ring-1 ring-slate-200/70"
+                                                >
+                                                    <span class="font-medium text-agua-950">
+                                                        {{ numero(hora.horas) }} h extra
+                                                    </span>
+                                                    · {{ fechaLarga(hora.fecha) }}
+                                                    · al {{ numero(hora.recargo) }}×
+                                                    <span class="font-semibold text-violet-700">
+                                                        · {{ quetzales(hora.monto) }}
+                                                    </span>
+                                                    <span v-if="hora.motivo" class="text-slate-500"> · {{ hora.motivo }}</span>
                                                 </li>
                                             </ul>
                                         </div>
