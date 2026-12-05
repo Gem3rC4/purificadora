@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { usarRuta } from '../../almacenes/ruta'
 import { usarSincronizacion } from '../../almacenes/sincronizacion'
 import { RESULTADOS } from '../../lib/baseLocal'
@@ -75,16 +75,32 @@ async function descargar() {
  */
 const marcando = ref(null)
 const nota = ref('')
+const vacios = ref(0)
 const guardando = ref(false)
+
+/*
+ * Cuántos vacíos se le pueden recibir a esta casa.
+ *
+ * No más de los que tiene prestados: el servidor lo rechazaría y el
+ * repartidor se enteraría hasta la noche, cuando ya no puede
+ * preguntarle al cliente.
+ */
+const vaciosQueTiene = computed(() => marcando.value?.garrafones_prestados ?? 0)
 
 function abrirMotivos(cliente) {
     marcando.value = cliente
     nota.value = ''
+    vacios.value = 0
 }
 
 function cerrarMotivos() {
     marcando.value = null
     nota.value = ''
+    vacios.value = 0
+}
+
+function cambiarVacios(cuantos) {
+    vacios.value = Math.min(Math.max(vacios.value + cuantos, 0), vaciosQueTiene.value)
 }
 
 async function marcar(resultado) {
@@ -95,13 +111,50 @@ async function marcar(resultado) {
     guardando.value = true
 
     try {
+        const cliente = marcando.value
+
+        // Primero los vacíos: aunque no le haya comprado, los envases
+        // que entregó hay que descontárselos.
+        if (vacios.value > 0) {
+            await ruta.devolverEnvases({ cliente, cantidad: vacios.value })
+        }
+
         await ruta.anotarVisita({
-            cliente: marcando.value,
+            cliente,
             resultado,
             nota: nota.value.trim(),
         })
 
         cerrarMotivos()
+    } finally {
+        guardando.value = false
+    }
+}
+
+/*
+ * La casa nueva que para el camión.
+ *
+ * Queda anotada para la planta. Hoy la venta va como venta de la calle,
+ * porque el cliente todavía no tiene número en el sistema.
+ */
+const anotandoCasa = ref(false)
+const casa = reactive({ nombre: '', telefono: '', direccion: '', referencia: '' })
+
+function abrirCasaNueva() {
+    Object.assign(casa, { nombre: '', telefono: '', direccion: '', referencia: '' })
+    anotandoCasa.value = true
+}
+
+async function guardarCasaNueva() {
+    if (! casa.nombre.trim()) {
+        return
+    }
+
+    guardando.value = true
+
+    try {
+        await ruta.anotarCasaNueva({ ...casa, nombre: casa.nombre.trim() })
+        anotandoCasa.value = false
     } finally {
         guardando.value = false
     }
@@ -331,6 +384,26 @@ onMounted(() => ruta.iniciar())
                 </ul>
             </section>
 
+            <!-- La casa que no está en la lista -->
+            <section class="rounded-2xl bg-white p-4 shadow-sm">
+                <button
+                    type="button"
+                    class="w-full rounded-xl border border-dashed border-marca-300 py-3.5 font-semibold text-marca-700"
+                    @click="abrirCasaNueva"
+                >
+                    + Casa nueva
+                </button>
+
+                <ul v-if="ruta.casasNuevas.length" class="mt-3 divide-y divide-slate-100">
+                    <li v-for="nueva in ruta.casasNuevas" :key="nueva.uuid" class="py-2.5">
+                        <p class="truncate font-medium text-agua-950">{{ nueva.nombre }}</p>
+                        <p class="truncate text-sm text-slate-500">
+                            {{ nueva.direccion ?? 'Sin dirección' }} · anotada para la planta
+                        </p>
+                    </li>
+                </ul>
+            </section>
+
             <p class="pb-2 text-center text-xs text-slate-400">
                 {{ plural(ruta.clientes.length, 'cliente') }} en la ruta ·
                 descargado
@@ -359,6 +432,36 @@ onMounted(() => ruta.iniciar())
                     Qué pasó
                 </p>
                 <h2 class="mt-1 mb-4 text-lg font-bold text-agua-950">{{ marcando.nombre }}</h2>
+
+                <!-- Los vacíos que entregó aunque no haya comprado -->
+                <div v-if="vaciosQueTiene > 0" class="mb-4 rounded-2xl bg-slate-50 p-4">
+                    <p class="font-medium text-agua-950">¿Le recibió vacíos?</p>
+                    <p class="mb-3 text-sm text-slate-500">
+                        Tiene {{ plural(vaciosQueTiene, 'garrafón', 'garrafones') }} prestados.
+                    </p>
+
+                    <div class="flex items-center gap-3">
+                        <button
+                            type="button"
+                            aria-label="Un vacío menos"
+                            class="size-12 shrink-0 rounded-xl border border-slate-300 text-xl font-bold text-agua-900"
+                            @click="cambiarVacios(-1)"
+                        >
+                            −
+                        </button>
+                        <span class="cifras flex-1 text-center text-2xl font-bold text-agua-950">
+                            {{ vacios }}
+                        </span>
+                        <button
+                            type="button"
+                            aria-label="Un vacío más"
+                            class="size-12 shrink-0 rounded-xl border border-slate-300 text-xl font-bold text-agua-900"
+                            @click="cambiarVacios(1)"
+                        >
+                            +
+                        </button>
+                    </div>
+                </div>
 
                 <label class="mb-4 block">
                     <span class="mb-1 block text-sm font-medium text-slate-600">
@@ -394,6 +497,80 @@ onMounted(() => ruta.iniciar())
                     Cancelar
                 </button>
             </div>
+        </div>
+
+        <!-- Anotar una casa que no está en la ruta -->
+        <div
+            v-if="anotandoCasa"
+            class="fixed inset-0 z-50 flex items-end bg-black/40"
+            @click.self="anotandoCasa = false"
+        >
+            <form class="w-full rounded-t-3xl bg-white p-5 pb-8" @submit.prevent="guardarCasaNueva">
+                <h2 class="text-lg font-bold text-agua-950">Casa nueva</h2>
+                <p class="mt-1 mb-4 text-sm text-slate-500">
+                    Queda anotada para la planta, que le termina de poner los datos. La venta de
+                    hoy regístrela como venta de la calle.
+                </p>
+
+                <div class="flex flex-col gap-3">
+                    <label>
+                        <span class="mb-1 block text-sm font-medium text-slate-600">¿Quién es?</span>
+                        <input
+                            v-model="casa.nombre"
+                            type="text"
+                            required
+                            maxlength="255"
+                            placeholder="Doña Elena, la de la esquina"
+                            class="w-full rounded-xl border border-slate-300 px-4 py-3 text-base focus:border-marca-500 focus:ring-2 focus:ring-marca-200 focus:outline-none"
+                        >
+                    </label>
+                    <label>
+                        <span class="mb-1 block text-sm font-medium text-slate-600">Teléfono</span>
+                        <input
+                            v-model="casa.telefono"
+                            type="tel"
+                            inputmode="tel"
+                            maxlength="30"
+                            class="w-full rounded-xl border border-slate-300 px-4 py-3 text-base focus:border-marca-500 focus:ring-2 focus:ring-marca-200 focus:outline-none"
+                        >
+                    </label>
+                    <label>
+                        <span class="mb-1 block text-sm font-medium text-slate-600">¿Dónde es?</span>
+                        <input
+                            v-model="casa.direccion"
+                            type="text"
+                            maxlength="255"
+                            placeholder="3a calle, casa azul"
+                            class="w-full rounded-xl border border-slate-300 px-4 py-3 text-base focus:border-marca-500 focus:ring-2 focus:ring-marca-200 focus:outline-none"
+                        >
+                    </label>
+                    <label>
+                        <span class="mb-1 block text-sm font-medium text-slate-600">Cómo se llega</span>
+                        <input
+                            v-model="casa.referencia"
+                            type="text"
+                            maxlength="255"
+                            placeholder="Frente a la tienda de don Beto"
+                            class="w-full rounded-xl border border-slate-300 px-4 py-3 text-base focus:border-marca-500 focus:ring-2 focus:ring-marca-200 focus:outline-none"
+                        >
+                    </label>
+                </div>
+
+                <button
+                    type="submit"
+                    :disabled="guardando || !casa.nombre.trim()"
+                    class="mt-4 w-full rounded-xl bg-marca-600 py-4 text-lg font-bold text-white disabled:opacity-40"
+                >
+                    {{ guardando ? 'Guardando…' : 'Anotar la casa' }}
+                </button>
+                <button
+                    type="button"
+                    class="mt-2 w-full py-3 font-semibold text-slate-500"
+                    @click="anotandoCasa = false"
+                >
+                    Cancelar
+                </button>
+            </form>
         </div>
     </div>
 </template>

@@ -28,6 +28,19 @@ class RegistrarMovimientoGarrafon
      */
     public function __invoke(array $datos, User $usuario): MovimientoGarrafon
     {
+        /*
+         * El celular le pone un número a cada cosa antes de mandarla,
+         * así que la misma devolución nunca entra dos veces aunque la
+         * cola la reintente.
+         */
+        if (! empty($datos['uuid'])) {
+            $existente = MovimientoGarrafon::where('uuid', $datos['uuid'])->first();
+
+            if ($existente) {
+                return $existente->load('cliente');
+            }
+        }
+
         return DB::transaction(function () use ($datos, $usuario) {
             $cliente = Cliente::lockForUpdate()->find($datos['cliente_id']);
 
@@ -51,6 +64,7 @@ class RegistrarMovimientoGarrafon
             ]);
 
             $movimiento = MovimientoGarrafon::create([
+                'uuid' => $datos['uuid'] ?? null,
                 'empresa_id' => $usuario->empresa_id,
                 'cliente_id' => $cliente->id,
                 'fecha_hora' => now(),

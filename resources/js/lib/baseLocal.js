@@ -37,6 +37,22 @@ baseLocal.version(2).stores({
     visitas: 'cliente_id',
 })
 
+/*
+ * Las casas nuevas que el repartidor encuentra en la calle.
+ *
+ * Van aparte del catálogo del día porque todavía no tienen id del
+ * servidor: existen solo en el celular hasta que la cola las manda.
+ */
+baseLocal.version(3).stores({
+    clientes: 'id, nombre, ruta_id',
+    productos: 'id',
+    jornada: 'id',
+    pendientes: '++orden, uuid, estado, tipo',
+    estado: 'clave',
+    visitas: 'cliente_id',
+    casasNuevas: 'uuid',
+})
+
 /** Lo que pudo pasar en una casa. Igual que en el servidor. */
 export const RESULTADOS = {
     VISITADO: 'visitado',
@@ -58,6 +74,19 @@ export const TIPOS = {
     PEDIDO: 'pedido',
     GASTO: 'gasto',
     VISITA: 'visita',
+    ENVASES: 'envases',
+    CLIENTE: 'cliente',
+}
+
+/** Cómo se le dice a cada cosa cuando hay que enseñársela a alguien. */
+export const NOMBRE_DEL_TIPO = {
+    [TIPOS.VENTA]: 'Entrega',
+    [TIPOS.COBRO]: 'Abono',
+    [TIPOS.PEDIDO]: 'Pedido',
+    [TIPOS.GASTO]: 'Gasto',
+    [TIPOS.VISITA]: 'Casa marcada',
+    [TIPOS.ENVASES]: 'Vacíos recibidos',
+    [TIPOS.CLIENTE]: 'Casa nueva',
 }
 
 const RUTAS = {
@@ -66,6 +95,8 @@ const RUTAS = {
     [TIPOS.PEDIDO]: '/pedidos',
     [TIPOS.GASTO]: '/gastos',
     [TIPOS.VISITA]: '/visitas',
+    [TIPOS.ENVASES]: '/garrafones/movimientos',
+    [TIPOS.CLIENTE]: '/clientes/de-la-ruta',
 }
 
 export function rutaDe(tipo) {
@@ -83,6 +114,7 @@ export async function olvidarTodo() {
             baseLocal.pendientes,
             baseLocal.estado,
             baseLocal.visitas,
+            baseLocal.casasNuevas,
         ],
         async () => {
             await Promise.all([
@@ -92,6 +124,7 @@ export async function olvidarTodo() {
                 baseLocal.pendientes.clear(),
                 baseLocal.estado.clear(),
                 baseLocal.visitas.clear(),
+                baseLocal.casasNuevas.clear(),
             ])
         },
     )

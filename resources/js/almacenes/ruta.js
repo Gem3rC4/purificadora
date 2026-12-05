@@ -33,6 +33,12 @@ export const usarRuta = defineStore('ruta', {
          * aunque no haya señal en toda la mañana.
          */
         visitas: {},
+        /*
+         * Las casas que el repartidor encontró hoy en la calle y
+         * todavía no están en el catálogo: existen en el celular hasta
+         * que la cola las manda y la planta las termina de llenar.
+         */
+        casasNuevas: [],
     }),
 
     getters: {
@@ -81,12 +87,13 @@ export const usarRuta = defineStore('ruta', {
     actions: {
         /** Lee lo que ya está en el celular: funciona sin señal. */
         async cargarDeLocal() {
-            const [jornada, clientes, productos, marca, visitas] = await Promise.all([
+            const [jornada, clientes, productos, marca, visitas, casasNuevas] = await Promise.all([
                 baseLocal.jornada.toCollection().first(),
                 baseLocal.clientes.toArray(),
                 baseLocal.productos.toArray(),
                 baseLocal.estado.get('descargadoEn'),
                 baseLocal.visitas.toArray(),
+                baseLocal.casasNuevas.toArray(),
             ])
 
             this.jornada = jornada ?? null
@@ -94,6 +101,7 @@ export const usarRuta = defineStore('ruta', {
             this.productos = productos
             this.descargadoEn = marca?.valor ?? null
             this.visitas = Object.fromEntries(visitas.map((visita) => [visita.cliente_id, visita]))
+            this.casasNuevas = casasNuevas
 
             await this.contarLoQueFaltaMandar()
 
@@ -152,6 +160,7 @@ export const usarRuta = defineStore('ruta', {
                         baseLocal.productos,
                         baseLocal.estado,
                         baseLocal.visitas,
+                        baseLocal.casasNuevas,
                     ],
                     async () => {
                         await baseLocal.jornada.clear()
@@ -165,6 +174,10 @@ export const usarRuta = defineStore('ruta', {
 
                         if (esOtraSalida) {
                             await baseLocal.visitas.clear()
+                            // Las casas de ayer ya las tiene la planta:
+                            // las que siguen existiendo bajan en el
+                            // catálogo, con su número y todo.
+                            await baseLocal.casasNuevas.clear()
                         }
 
                         // No se borran las de este celular que aún no han
@@ -363,6 +376,63 @@ export const usarRuta = defineStore('ruta', {
             await baseLocal.visitas.put(visita)
 
             this.visitas = { ...this.visitas, [clienteId]: visita }
+        },
+
+        /**
+         * El cliente entrega vacíos sin comprar nada.
+         *
+         * Pasa todos los días: el repartidor pasa, no le compran, pero
+         * le dan los garrafones de la semana pasada. Si no se anota, el
+         * cliente sigue apareciendo con envases prestados que ya
+         * devolvió y el conteo del camión al regreso no cuadra.
+         */
+        async devolverEnvases({ cliente, cantidad }) {
+            const sincronizacion = usarSincronizacion()
+
+            await sincronizacion.encolar(
+                TIPOS.ENVASES,
+                {
+                    cliente_id: cliente.id,
+                    tipo: 'devolucion',
+                    cantidad,
+                    jornada_ruta_id: this.jornada?.id ?? null,
+                },
+                { cliente: cliente.nombre, total: cantidad },
+            )
+
+            await this.anotarEnElCelular(cliente, -cantidad)
+        },
+
+        /**
+         * La casa nueva que para el camión.
+         *
+         * Queda anotada para la planta, que es quien decide si se le
+         * fía y a qué precio. Hoy todavía no se le puede vender a su
+         * nombre —no tiene número en el sistema—, así que la venta del
+         * momento va como venta de la calle.
+         */
+        async anotarCasaNueva({ nombre, telefono, direccion, referencia }) {
+            const sincronizacion = usarSincronizacion()
+
+            const uuid = await sincronizacion.encolar(
+                TIPOS.CLIENTE,
+                {
+                    nombre,
+                    telefono: telefono || null,
+                    direccion: direccion || null,
+                    referencia: referencia || null,
+                    ruta_id: this.jornada?.ruta?.id ?? null,
+                },
+                { cliente: nombre },
+            )
+
+            const casa = { uuid, nombre, telefono: telefono || null, direccion: direccion || null }
+
+            await baseLocal.casasNuevas.put(casa)
+
+            this.casasNuevas = [...this.casasNuevas, casa]
+
+            return uuid
         },
 
         async registrarCobro({ cliente, monto, formaPago, referencia, esAnticipo }) {

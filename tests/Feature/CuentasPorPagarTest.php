@@ -353,4 +353,86 @@ class CuentasPorPagarTest extends TestCase
             ->assertJsonPath('dinero.salio_en_gastos', fn ($t) => (float) $t === 450.0)
             ->assertJsonPath('gastos.al_credito_pendiente', fn ($t) => (float) $t === 0.0);
     }
+
+    public function test_se_le_abona_lo_que_hay_y_el_resto_queda_debiendo(): void
+    {
+        $this->comprar()->assertCreated();
+
+        $this->actingAs($this->admin, 'sanctum')
+            ->putJson(route('api.v1.cuentas-por-pagar.pagar', Gasto::first()), [
+                'monto' => 200,
+                'forma_pago' => 'efectivo',
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.abonado', fn ($m) => (float) $m === 200.0)
+            ->assertJsonPath('data.saldo', fn ($m) => (float) $m === 250.0)
+            // No se terminó de pagar: la cuenta sigue abierta.
+            ->assertJsonPath('data.fecha_pago', null)
+            ->assertJsonPath('data.por_pagar', true);
+
+        $this->actingAs($this->admin, 'sanctum')
+            ->getJson(route('api.v1.cuentas-por-pagar.index'))
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            // Lo que se debe ya no es el monto de la compra.
+            ->assertJsonPath('totales.por_pagar', fn ($m) => (float) $m === 250.0)
+            ->assertJsonPath('por_proveedor.0.total', fn ($m) => (float) $m === 250.0);
+    }
+
+    public function test_el_ultimo_abono_cierra_la_cuenta(): void
+    {
+        $this->comprar()->assertCreated();
+        $gasto = Gasto::first();
+
+        foreach ([200, 250] as $monto) {
+            $this->actingAs($this->admin, 'sanctum')
+                ->putJson(route('api.v1.cuentas-por-pagar.pagar', $gasto), [
+                    'monto' => $monto,
+                    'forma_pago' => 'efectivo',
+                ])
+                ->assertOk();
+        }
+
+        $this->assertNotNull($gasto->fresh()->fecha_pago);
+
+        // Y ya no se le puede abonar más.
+        $this->actingAs($this->admin, 'sanctum')
+            ->putJson(route('api.v1.cuentas-por-pagar.pagar', $gasto), [
+                'monto' => 50,
+                'forma_pago' => 'efectivo',
+            ])
+            ->assertStatus(422);
+    }
+
+    public function test_no_se_abona_mas_de_lo_que_se_debe(): void
+    {
+        $this->comprar()->assertCreated();
+
+        $this->actingAs($this->admin, 'sanctum')
+            ->putJson(route('api.v1.cuentas-por-pagar.pagar', Gasto::first()), [
+                'monto' => 600,
+                'forma_pago' => 'efectivo',
+            ])
+            ->assertStatus(422)
+            ->assertJsonPath('message', 'De esa cuenta solo se deben Q 450.00: no se le pueden abonar Q 600.00.');
+    }
+
+    public function test_el_abono_de_la_gaveta_sale_del_corte_del_dia_en_que_se_dio(): void
+    {
+        $this->comprar(['fecha' => today()->subWeek()->toDateString()])->assertCreated();
+
+        $this->actingAs($this->admin, 'sanctum')
+            ->putJson(route('api.v1.cuentas-por-pagar.pagar', Gasto::first()), [
+                'monto' => 300,
+                'forma_pago' => 'efectivo',
+                'pagado_de_caja' => true,
+            ])
+            ->assertOk();
+
+        // Solo los Q300 que de verdad salieron hoy de la gaveta.
+        $this->actingAs($this->admin, 'sanctum')
+            ->getJson(route('api.v1.caja.show'))
+            ->assertOk()
+            ->assertJsonPath('data.dinero.gastos', fn ($m) => (float) $m === 300.0);
+    }
 }

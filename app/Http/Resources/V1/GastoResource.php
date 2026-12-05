@@ -32,6 +32,18 @@ class GastoResource extends JsonResource
             'fecha_pago' => $this->fecha_pago,
             'por_pagar' => $this->estaPorPagar(),
             'vencido' => $this->estaVencido(),
+            // Lo que ya se le abonó y lo que todavía se debe de esta
+            // compra: una cuenta casi nunca se paga de un solo.
+            'abonado' => $this->when($this->al_credito, fn () => $this->abonado()),
+            'saldo' => $this->when($this->al_credito, fn () => $this->saldo()),
+            'abonos' => $this->whenLoaded('abonos', fn () => $this->abonos->map(fn ($abono) => [
+                'id' => $abono->id,
+                'fecha' => $abono->fecha,
+                'monto' => $abono->monto,
+                'forma_pago' => $abono->forma_pago,
+                'pagado_de_caja' => $abono->pagado_de_caja,
+                'nota' => $abono->nota,
+            ])),
             'forma_pago' => $this->forma_pago,
             'pagado_de_caja' => $this->pagado_de_caja,
             'nota' => $this->nota,

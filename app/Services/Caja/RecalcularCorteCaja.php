@@ -2,6 +2,7 @@
 
 namespace App\Services\Caja;
 
+use App\Models\AbonoGasto;
 use App\Models\Cobro;
 use App\Models\CorteCaja;
 use App\Models\Gasto;
@@ -50,15 +51,27 @@ class RecalcularCorteCaja
             /*
              * Solo lo que de verdad salió de esta gaveta, y el día en
              * que salió. El recibo de la luz se paga en el banco, y lo
-             * que se compró al crédito el día 1 y se pagó el 15 sale de
+             * que se compró al crédito el día 1 y se abonó el 15 sale de
              * la caja el 15: contarlos aquí inventaría un faltante que
              * nadie se robó.
+             *
+             * Lo comprado al crédito se cuenta por sus abonos, que es
+             * donde quedó anotado cuánto se dio y qué día.
              */
-            $corte->monto_gastos = Gasto::query()
+            $deContado = (float) Gasto::query()
                 ->whereNull('jornada_ruta_id')
+                ->where('al_credito', false)
                 ->where('pagado_de_caja', true)
                 ->whereDate(DB::raw('coalesce(fecha_pago, fecha)'), $dia)
                 ->sum('monto');
+
+            $abonados = (float) AbonoGasto::query()
+                ->where('pagado_de_caja', true)
+                ->whereDate('fecha', $dia)
+                ->whereHas('gasto', fn ($q) => $q->whereNull('jornada_ruta_id'))
+                ->sum('monto');
+
+            $corte->monto_gastos = round($deContado + $abonados, 2);
 
             $corte->monto_debe_haber = round(
                 (float) $corte->fondo_inicial

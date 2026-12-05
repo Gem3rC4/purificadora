@@ -107,6 +107,62 @@ class ClienteController extends Controller
             ->setStatusCode(Response::HTTP_CREATED);
     }
 
+    /**
+     * La casa nueva que el repartidor encuentra en la calle.
+     *
+     * Antes tenía que llamar a la planta o anotarla en un papel que se
+     * perdía. Se da de alta con lo poco que se sabe parado en la
+     * puerta: el nombre, dónde es y el teléfono. Lo demás —el crédito,
+     * los precios pactados— lo pone la oficina después, que es quien
+     * decide a quién se le fía.
+     */
+    public function crearDesdeLaRuta(Request $request): JsonResponse
+    {
+        $validado = $request->validate([
+            // Lo pone el celular: si el alta se manda dos veces porque
+            // se cortó la señal, se crea un solo cliente.
+            'uuid' => ['nullable', 'uuid'],
+            'nombre' => ['required', 'string', 'max:255'],
+            'telefono' => ['nullable', 'string', 'max:30'],
+            'direccion' => ['nullable', 'string', 'max:255'],
+            'referencia' => ['nullable', 'string', 'max:255'],
+            'tipo' => ['nullable', Rule::in(['casa', 'tienda', 'empresa', 'institucion'])],
+            'ruta_id' => [
+                'nullable',
+                Rule::exists('rutas', 'id')->where('empresa_id', $request->user()->empresa_id),
+            ],
+            'latitud' => ['nullable', 'numeric', 'between:-90,90'],
+            'longitud' => ['nullable', 'numeric', 'between:-180,180'],
+            'notas' => ['nullable', 'string', 'max:500'],
+        ], [
+            'nombre.required' => 'Escriba al menos el nombre de la casa.',
+        ]);
+
+        if (filled($validado['uuid'] ?? null)) {
+            $yaEstaba = Cliente::withTrashed()->where('uuid', $validado['uuid'])->first();
+
+            if ($yaEstaba) {
+                return (new ClienteResource($yaEstaba->load('ruta')))
+                    ->response()
+                    ->setStatusCode(Response::HTTP_CREATED);
+            }
+        }
+
+        $cliente = Cliente::create([
+            ...$validado,
+            'empresa_id' => $request->user()->empresa_id,
+            'tipo' => $validado['tipo'] ?? 'casa',
+            // Al que acaba de aparecer no se le fía hasta que la oficina
+            // lo autorice: el repartidor no decide eso en la puerta.
+            'permite_credito' => false,
+            'activo' => true,
+        ])->refresh();
+
+        return (new ClienteResource($cliente->load('ruta')))
+            ->response()
+            ->setStatusCode(Response::HTTP_CREATED);
+    }
+
     public function show(Cliente $cliente): ClienteResource
     {
         // La última compra también aquí: esta es la pantalla que se abre

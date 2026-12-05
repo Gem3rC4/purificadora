@@ -1,7 +1,7 @@
 <script setup>
 import { onMounted, ref } from 'vue'
 import { usarSincronizacion } from '../../almacenes/sincronizacion'
-import { baseLocal, ESTADOS } from '../../lib/baseLocal'
+import { baseLocal, ESTADOS, NOMBRE_DEL_TIPO } from '../../lib/baseLocal'
 import { quetzales } from '../../lib/formato'
 
 /**
@@ -15,13 +15,6 @@ const sincronizacion = usarSincronizacion()
 
 const enCola = ref([])
 const rechazados = ref([])
-
-const TIPOS = {
-    venta: 'Entrega',
-    cobro: 'Abono',
-    pedido: 'Pedido',
-    gasto: 'Gasto',
-}
 
 async function cargar() {
     enCola.value = await baseLocal.pendientes
@@ -69,7 +62,7 @@ onMounted(cargar)
             <ul class="mt-4 flex flex-col gap-3">
                 <li v-for="fila in rechazados" :key="fila.uuid" class="rounded-xl bg-white p-4">
                     <p class="font-semibold text-agua-950">
-                        {{ TIPOS[fila.tipo] ?? fila.tipo }} ·
+                        {{ NOMBRE_DEL_TIPO[fila.tipo] ?? fila.tipo }} ·
                         {{ fila.resumen?.cliente ?? 'sin cliente' }}
                         <span v-if="fila.resumen?.total" class="cifras">
                             · {{ quetzales(fila.resumen.total) }}
@@ -127,7 +120,7 @@ onMounted(cargar)
                 <li v-for="fila in enCola" :key="fila.uuid" class="flex items-center justify-between gap-3 py-3">
                     <div class="min-w-0">
                         <p class="truncate font-medium text-agua-950">
-                            {{ TIPOS[fila.tipo] ?? fila.tipo }} · {{ fila.resumen?.cliente ?? 'sin cliente' }}
+                            {{ NOMBRE_DEL_TIPO[fila.tipo] ?? fila.tipo }} · {{ fila.resumen?.cliente ?? 'sin cliente' }}
                         </p>
                         <p class="text-xs text-slate-500">
                             {{ new Date(fila.creadoEn).toLocaleTimeString('es-GT', { hour: 'numeric', minute: '2-digit' }) }}

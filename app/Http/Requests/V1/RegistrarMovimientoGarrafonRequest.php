@@ -20,19 +20,31 @@ class RegistrarMovimientoGarrafonRequest extends FormRequest
     {
         $esAjuste = $this->input('tipo') === MovimientoGarrafon::TIPO_AJUSTE;
 
+        /*
+         * El repartidor solo devuelve vacíos. Dar por perdido un
+         * garrafón le carga una deuda al cliente, y un ajuste borra la
+         * diferencia sin dejar a quién reclamarle: eso es de oficina.
+         */
+        $tiposQuePuede = $this->user()?->rol === 'repartidor'
+            ? [MovimientoGarrafon::TIPO_DEVOLUCION]
+            : [
+                MovimientoGarrafon::TIPO_DEVOLUCION,
+                MovimientoGarrafon::TIPO_PRESTAMO,
+                MovimientoGarrafon::TIPO_PERDIDA,
+                MovimientoGarrafon::TIPO_AJUSTE,
+            ];
+
         return [
+            // Lo pone el celular antes de mandarlo: si la misma
+            // devolución llega dos veces, se anota una sola.
+            'uuid' => ['nullable', 'uuid'],
             'cliente_id' => [
                 'required',
                 Rule::exists('clientes', 'id')
                     ->where('empresa_id', $this->user()->empresa_id)
                     ->whereNull('deleted_at'),
             ],
-            'tipo' => ['required', Rule::in([
-                MovimientoGarrafon::TIPO_DEVOLUCION,
-                MovimientoGarrafon::TIPO_PRESTAMO,
-                MovimientoGarrafon::TIPO_PERDIDA,
-                MovimientoGarrafon::TIPO_AJUSTE,
-            ])],
+            'tipo' => ['required', Rule::in($tiposQuePuede)],
             // El ajuste admite números negativos: corrige para los dos lados.
             'cantidad' => $esAjuste
                 ? ['required', 'integer', 'between:-9999,9999', 'not_in:0']
@@ -67,6 +79,7 @@ class RegistrarMovimientoGarrafonRequest extends FormRequest
             'concepto.required' => 'Un ajuste necesita explicación: escriba por qué se corrige.',
             'cantidad.not_in' => 'El ajuste tiene que mover algo.',
             'precio_envase.required' => 'Indique a cuánto se le cobra cada garrafón perdido.',
+            'tipo.in' => 'Desde la ruta solo se pueden anotar envases devueltos.',
         ];
     }
 }

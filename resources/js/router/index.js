@@ -24,6 +24,7 @@ const ListaGastos = () => import('../paginas/gastos/ListaGastos.vue')
 const FormularioGasto = () => import('../paginas/gastos/FormularioGasto.vue')
 const CategoriasGasto = () => import('../paginas/gastos/CategoriasGasto.vue')
 const CuentasPorPagar = () => import('../paginas/gastos/CuentasPorPagar.vue')
+const FichaProveedor = () => import('../paginas/gastos/FichaProveedor.vue')
 const ListaEmpleados = () => import('../paginas/empleados/ListaEmpleados.vue')
 const FormularioEmpleado = () => import('../paginas/empleados/FormularioEmpleado.vue')
 const FichaEmpleado = () => import('../paginas/empleados/FichaEmpleado.vue')
@@ -185,6 +186,12 @@ const router = createRouter({
             path: '/gastos/cuentas-por-pagar',
             name: 'cuentas-por-pagar',
             component: CuentasPorPagar,
+            meta: { soloOficina: true },
+        },
+        {
+            path: '/gastos/proveedores/:id(\\d+)',
+            name: 'proveedor',
+            component: FichaProveedor,
             meta: { soloOficina: true },
         },
         {

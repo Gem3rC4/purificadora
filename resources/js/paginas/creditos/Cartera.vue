@@ -53,6 +53,40 @@ async function cargar(pagina = 1) {
     }
 }
 
+/*
+ * La lista de quién debe, en hoja de cálculo.
+ *
+ * Es la que se imprime para salir a cobrar: en la calle no se anda
+ * abriendo el sistema casa por casa. Va con api y no con un enlace
+ * normal porque el archivo necesita la cabecera de la sesión.
+ */
+const bajando = ref(false)
+
+async function bajarLaCartera() {
+    bajando.value = true
+    error.value = ''
+
+    try {
+        // Todos los que deben, no solo los vencidos: la hoja lleva
+        // columna de vencido y en la calle conviene pasar también por
+        // el que está por vencer.
+        const respuesta = await api.get('/exportar/cartera', { responseType: 'blob' })
+
+        const url = URL.createObjectURL(respuesta.data)
+        const enlace = document.createElement('a')
+
+        enlace.href = url
+        enlace.download = `cartera-al-${new Date().toISOString().slice(0, 10)}.csv`
+        enlace.click()
+
+        URL.revokeObjectURL(url)
+    } catch (e) {
+        error.value = mensajeDeError(e, 'No se pudo bajar la cartera.')
+    } finally {
+        bajando.value = false
+    }
+}
+
 // Al cambiar el filtro se vuelve a la primera página: la cuarta página de
 // «más de 60 días» puede no existir.
 watch(diasMinimos, () => cargar(1))
@@ -64,6 +98,14 @@ onMounted(() => cargar())
     <div class="flex flex-col gap-6">
         <EncabezadoPagina titulo="Créditos y cobros" descripcion="Quién debe, desde cuándo y cuánto está vencido.">
             <template #acciones>
+                <button
+                    type="button"
+                    :disabled="bajando"
+                    class="rounded-xl border border-slate-200 bg-white px-5 py-3 text-sm font-semibold text-agua-900 transition hover:border-marca-300 hover:text-marca-700 disabled:opacity-60"
+                    @click="bajarLaCartera"
+                >
+                    {{ bajando ? 'Bajando…' : 'Bajar la cartera' }}
+                </button>
                 <RouterLink
                     to="/creditos/cobros"
                     class="rounded-xl border border-slate-200 bg-white px-5 py-3 text-sm font-semibold text-agua-900 transition hover:border-marca-300 hover:text-marca-700"

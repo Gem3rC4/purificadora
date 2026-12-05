@@ -27,12 +27,17 @@ class Proveedor extends Model
         return $this->hasMany(Gasto::class);
     }
 
-    /** Lo que se le debe hoy. */
+    /**
+     * Lo que se le debe hoy: el monto de cada compra al crédito menos
+     * lo que ya se le haya abonado.
+     */
     public function saldo(): float
     {
-        return round((float) $this->gastos()
+        return round($this->gastos()
             ->where('al_credito', true)
             ->whereNull('fecha_pago')
-            ->sum('monto'), 2);
+            ->with('abonos')
+            ->get()
+            ->sum(fn (Gasto $gasto) => $gasto->saldo()), 2);
     }
 }

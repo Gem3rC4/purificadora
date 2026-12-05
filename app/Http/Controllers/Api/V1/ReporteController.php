@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\V1\EmpresaResource;
 use App\Http\Resources\V1\GastoResource;
+use App\Models\AbonoGasto;
 use App\Models\Cliente;
 use App\Models\Cobro;
 use App\Models\Gasto;
@@ -118,17 +119,26 @@ class ReporteController extends Controller
          * pero el dinero sigue adentro. Contarlo aquí haría aparecer un
          * faltante que nadie se robó.
          */
-        $gastosPagados = round((float) Gasto::query()
-            ->where(fn ($q) => $q->where('al_credito', false)->orWhereNotNull('fecha_pago'))
-            ->whereDate(DB::raw('coalesce(fecha_pago, fecha)'), '>=', $desde)
-            ->whereDate(DB::raw('coalesce(fecha_pago, fecha)'), '<=', $hasta)
-            ->sum('monto'), 2);
+        $gastosPagados = round(
+            (float) Gasto::query()
+                ->where('al_credito', false)
+                ->whereDate(DB::raw('coalesce(fecha_pago, fecha)'), '>=', $desde)
+                ->whereDate(DB::raw('coalesce(fecha_pago, fecha)'), '<=', $hasta)
+                ->sum('monto')
+            // Lo comprado al crédito sale de la caja por abonos: lo que
+            // se le dio al proveedor ese día, no el monto de la compra.
+            + (float) AbonoGasto::query()
+                ->whereDate('fecha', '>=', $desde)
+                ->whereDate('fecha', '<=', $hasta)
+                ->sum('monto'),
+            2,
+        );
 
-        // Lo comprado en el periodo que quedó debiendo.
+        // Lo comprado en el periodo que todavía se debe.
         $gastosAlCredito = round((float) $gastos()
             ->where('al_credito', true)
-            ->whereNull('fecha_pago')
-            ->sum('monto'), 2);
+            ->get()
+            ->sum(fn (Gasto $gasto) => $gasto->saldo()), 2);
         $contado = round((float) $ventas()->sum('monto_contado'), 2);
         $alCredito = round((float) $ventas()->sum('monto_credito'), 2);
 

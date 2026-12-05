@@ -56,6 +56,11 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::apiResource('clientes', ClienteController::class)
             ->only(['index', 'show']);
 
+        // La casa nueva que aparece en la calle: el repartidor la anota
+        // ahí mismo y la oficina termina de llenarle los datos.
+        Route::post('clientes/de-la-ruta', [ClienteController::class, 'crearDesdeLaRuta'])
+            ->name('clientes.de-la-ruta');
+
         Route::apiResource('productos', ProductoController::class)
             ->only(['index', 'show']);
 
@@ -281,6 +286,9 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
                 ->name('exportar.gastos');
             Route::get('exportar/cobros', [ExportacionController::class, 'cobros'])
                 ->name('exportar.cobros');
+            // La lista de quién debe, para imprimirla y salir a cobrar.
+            Route::get('exportar/cartera', [ExportacionController::class, 'cartera'])
+                ->name('exportar.cartera');
         });
 
         /*

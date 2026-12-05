@@ -25,6 +25,7 @@ const soloVencidas = ref(false)
 const pago = reactive({
     gasto: null,
     fecha_pago: hoy(),
+    monto: '',
     forma_pago: 'efectivo',
     pagado_de_caja: false,
     guardando: false,
@@ -70,11 +71,22 @@ function abrirPago(gasto) {
     Object.assign(pago, {
         gasto,
         fecha_pago: hoy(),
+        // Lo normal es saldarla entera; si se le abona menos, se cambia.
+        monto: Number(gasto.saldo).toFixed(2),
         forma_pago: 'efectivo',
         pagado_de_caja: false,
         error: '',
     })
 }
+
+/** Lo que quedaría debiendo después de este abono. */
+const quedaDebiendo = computed(() => {
+    if (! pago.gasto) {
+        return 0
+    }
+
+    return Math.max(Number(pago.gasto.saldo) - Number(pago.monto || 0), 0)
+})
 
 async function registrarPago() {
     pago.guardando = true
@@ -83,6 +95,7 @@ async function registrarPago() {
     try {
         await api.put(`/cuentas-por-pagar/${pago.gasto.id}/pagar`, {
             fecha_pago: pago.fecha_pago,
+            monto: Number(pago.monto),
             forma_pago: pago.forma_pago,
             pagado_de_caja: pago.forma_pago === 'efectivo' && pago.pagado_de_caja,
         })
@@ -347,9 +360,15 @@ onMounted(cargar)
                                 <span v-if="proveedor.saldo > 0" class="cifras font-semibold text-agua-950">
                                     {{ quetzales(proveedor.saldo) }}
                                 </span>
+                                <RouterLink
+                                    :to="`/gastos/proveedores/${proveedor.id}`"
+                                    class="text-sm font-medium text-marca-600 hover:text-marca-700"
+                                >
+                                    Ver
+                                </RouterLink>
                                 <button
                                     type="button"
-                                    class="text-sm font-medium text-marca-600 hover:text-marca-700"
+                                    class="text-sm font-medium text-slate-500 hover:text-agua-900"
                                     @click="abrirAlta(proveedor)"
                                 >
                                     Cambiar
@@ -391,7 +410,7 @@ onMounted(cargar)
                                     <th class="pb-3 pr-3 font-medium">Compra</th>
                                     <th class="pb-3 pr-3 font-medium">Proveedor</th>
                                     <th class="pb-3 pr-3 font-medium">Plazo</th>
-                                    <th class="pb-3 pr-3 text-right font-medium">Monto</th>
+                                    <th class="pb-3 pr-3 text-right font-medium">Se debe</th>
                                     <th class="pb-3 font-medium"><span class="sr-only">Acciones</span></th>
                                 </tr>
                             </thead>
@@ -403,6 +422,14 @@ onMounted(cargar)
                                             {{ new Date(`${cuenta.fecha.slice(0, 10)}T12:00`).toLocaleDateString('es-GT') }}
                                             <template v-if="cuenta.categoria"> · {{ cuenta.categoria.nombre }}</template>
                                         </p>
+                                        <p v-if="cuenta.abonos?.length" class="text-xs text-slate-500">
+                                            {{ plural(cuenta.abonos.length, 'abono') }}:
+                                            <span v-for="(abono, i) in cuenta.abonos" :key="abono.id">
+                                                <template v-if="i > 0">, </template>
+                                                {{ quetzales(abono.monto) }} el
+                                                {{ new Date(`${abono.fecha.slice(0, 10)}T12:00`).toLocaleDateString('es-GT') }}
+                                            </span>
+                                        </p>
                                     </td>
                                     <td class="py-3 pr-3 text-slate-700">
                                         {{ cuenta.proveedor?.nombre ?? '—' }}
@@ -410,8 +437,11 @@ onMounted(cargar)
                                     <td class="py-3 pr-3" :class="plazo(cuenta).clase">
                                         {{ plazo(cuenta).texto }}
                                     </td>
-                                    <td class="cifras py-3 pr-3 text-right font-semibold text-agua-950">
-                                        {{ quetzales(cuenta.monto) }}
+                                    <td class="cifras py-3 pr-3 text-right">
+                                        <p class="font-semibold text-agua-950">{{ quetzales(cuenta.saldo) }}</p>
+                                        <p v-if="cuenta.abonado > 0" class="text-xs text-slate-500">
+                                            de {{ quetzales(cuenta.monto) }}
+                                        </p>
                                     </td>
                                     <td class="py-3 text-right whitespace-nowrap">
                                         <button
@@ -439,9 +469,12 @@ onMounted(cargar)
             <div class="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
                 <h2 class="text-lg font-semibold text-agua-950">Pagar la cuenta</h2>
                 <p class="mt-1 mb-5 text-sm text-slate-600">
-                    {{ pago.gasto.descripcion }} ·
-                    <span class="font-semibold text-agua-950">{{ quetzales(pago.gasto.monto) }}</span>
-                    <template v-if="pago.gasto.proveedor"> a {{ pago.gasto.proveedor.nombre }}</template>
+                    {{ pago.gasto.descripcion }}<template v-if="pago.gasto.proveedor">, a
+                    {{ pago.gasto.proveedor.nombre }}</template>. Se le deben
+                    <span class="font-semibold text-agua-950">{{ quetzales(pago.gasto.saldo) }}</span>
+                    <template v-if="pago.gasto.abonado > 0">
+                        (de {{ quetzales(pago.gasto.monto) }}, ya abonó {{ quetzales(pago.gasto.abonado) }})
+                    </template>.
                 </p>
 
                 <form class="flex flex-col gap-4" @submit.prevent="registrarPago">
@@ -453,6 +486,25 @@ onMounted(cargar)
                             :max="hoy()"
                             class="w-full rounded-lg border border-slate-300 px-3 py-2.5 focus:border-marca-500 focus:ring-2 focus:ring-marca-200 focus:outline-none"
                         >
+                    </label>
+
+                    <label>
+                        <span class="mb-1 block text-sm font-medium text-agua-950">Cuánto se le dio</span>
+                        <input
+                            v-model="pago.monto"
+                            type="number"
+                            step="0.01"
+                            min="0.01"
+                            :max="pago.gasto.saldo"
+                            required
+                            class="cifras w-full rounded-lg border border-slate-300 px-3 py-2.5 text-right focus:border-marca-500 focus:ring-2 focus:ring-marca-200 focus:outline-none"
+                        >
+                        <span v-if="quedaDebiendo > 0" class="mt-1 block text-sm text-amber-700">
+                            Le quedaría debiendo {{ quetzales(quedaDebiendo) }}.
+                        </span>
+                        <span v-else class="mt-1 block text-sm text-slate-500">
+                            Con esto la cuenta queda saldada.
+                        </span>
                     </label>
 
                     <label>

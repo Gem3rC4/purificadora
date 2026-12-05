@@ -6,6 +6,7 @@ use App\Models\Concerns\PerteneceAEmpresa;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Str;
 
@@ -52,10 +53,31 @@ class Gasto extends Model
         return $this->belongsTo(Proveedor::class);
     }
 
+    public function abonos(): HasMany
+    {
+        return $this->hasMany(AbonoGasto::class)->orderBy('fecha')->orderBy('id');
+    }
+
     /** Lo que se quedó debiendo y todavía no se ha saldado. */
     public function estaPorPagar(): bool
     {
         return $this->al_credito && $this->fecha_pago === null;
+    }
+
+    /** Lo que ya se le abonó a esta cuenta. */
+    public function abonado(): float
+    {
+        return round((float) $this->abonos()->sum('monto'), 2);
+    }
+
+    /** Lo que todavía se debe de esta cuenta. */
+    public function saldo(): float
+    {
+        if (! $this->al_credito) {
+            return 0.0;
+        }
+
+        return round(max((float) $this->monto - $this->abonado(), 0), 2);
     }
 
     public function estaVencido(): bool

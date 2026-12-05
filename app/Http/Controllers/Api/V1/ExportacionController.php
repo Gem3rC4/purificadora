@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
+use App\Models\Cliente;
 use App\Models\Cobro;
 use App\Models\Gasto;
 use App\Models\Venta;
@@ -80,6 +81,70 @@ class ExportacionController extends Controller
             ['Fecha', 'Hora', 'Número', 'Cliente', 'Forma', 'Referencia', 'Ruta', 'Monto'],
             $this->filasDeCobros($cobros),
         );
+    }
+
+    /**
+     * La lista de quién debe y cuánto.
+     *
+     * Es la hoja que se imprime para salir a cobrar, así que no lleva
+     * periodo: lo que importa es el saldo de hoy, no lo que se vendió
+     * entre dos fechas.
+     */
+    public function cartera(Request $request): StreamedResponse
+    {
+        $validado = $request->validate([
+            'solo_vencidos' => ['nullable', 'boolean'],
+            'ruta_id' => ['nullable', 'integer'],
+        ]);
+
+        $clientes = Cliente::query()
+            ->with(['ruta', 'cargosVencidos'])
+            ->where('saldo_credito', '>', 0)
+            ->when($validado['ruta_id'] ?? null, fn ($q, $id) => $q->where('ruta_id', $id))
+            ->when(
+                $validado['solo_vencidos'] ?? false,
+                fn ($q) => $q->whereHas('cargosVencidos'),
+            )
+            // Por ruta, que es como se sale a cobrar, y dentro de cada
+            // una el que más debe primero.
+            ->orderBy('ruta_id')
+            ->orderByDesc('saldo_credito')
+            ->lazy();
+
+        return ($this->csv)(
+            'cartera-al-'.today()->toDateString(),
+            ['Código', 'Cliente', 'Teléfono', 'Dirección', 'Ruta', 'Debe',
+                'Vencido', 'Días de atraso', 'Garrafones prestados'],
+            $this->filasDeCartera($clientes),
+        );
+    }
+
+    /**
+     * @param  iterable<int, Cliente>  $clientes
+     * @return iterable<int, list<string|null>>
+     */
+    private function filasDeCartera(iterable $clientes): iterable
+    {
+        foreach ($clientes as $cliente) {
+            $vencido = (float) $cliente->cargosVencidos->sum('saldo_pendiente');
+
+            // El atraso del cargo más viejo: es el que se reclama.
+            $masViejo = $cliente->cargosVencidos
+                ->sortBy('fecha_vencimiento')
+                ->first();
+
+            yield [
+                $cliente->codigo,
+                $cliente->nombre,
+                $cliente->telefono,
+                $cliente->direccion,
+                $cliente->ruta?->nombre,
+                ArchivoCsv::monto($cliente->saldo_credito),
+                ArchivoCsv::monto($vencido),
+                $masViejo ? (string) $masViejo->fecha_vencimiento->diffInDays(today()) : '',
+                (string) $cliente->garrafones_prestados,
+            ];
+        }
     }
 
     /**
